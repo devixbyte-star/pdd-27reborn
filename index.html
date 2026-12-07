@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PDD Arsip</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#17a89a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDD Arsip">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f4efe6;--ink:#111;--card:#fffdf8;--or:#ff5a14;--te:#17a89a;--li:#c8e82b;--pu:#7a4cf5;--mut:#6b655a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17150f;--ink:#f4efe6;--card:#262319;--mut:#a39d8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17150f;--ink:#f4efe6;--card:#262319;--mut:#a39d8f;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font-family:"Space Grotesk","Trebuchet MS",system-ui,sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.blk{display:inline-block;padding:.12em .4em;font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:1.05}
+.b1{background:#111;color:#fff}.b2{background:var(--te);color:#111}.b3{background:var(--li);color:#111}.b4{background:var(--pu);color:#fff}
+.btn{border:3px solid #111;background:var(--li);color:#111;font-weight:800;padding:.6em 1.1em;border-radius:12px;box-shadow:4px 4px 0 #111}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #111}
+.btn.pu{background:var(--pu);color:#fff}.btn.or{background:var(--or)}.btn.te{background:var(--te)}
+/* splash */
+#splash{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;padding-top:calc(24px + env(safe-area-inset-top,0px))}
+#splash.off{display:none}
+.fl{position:absolute;font-size:2rem;animation:fl 6s ease-in-out infinite;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.25))}
+.fl i{display:block;font-style:normal;background:var(--card);border:3px solid #111;border-radius:14px;padding:6px 8px;box-shadow:3px 3px 0 #111}
+@keyframes fl{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-18px) rotate(7deg)}}
+.t1{font-size:clamp(2.6rem,13vw,4.5rem);transform:rotate(-3deg)}
+.t2{font-size:clamp(1.5rem,8vw,2.4rem);transform:rotate(2deg)}
+.tag{background:var(--card);border:2px dashed var(--ink);padding:10px 14px;transform:rotate(-1.5deg);font-weight:600;max-width:300px}
+.tag mark{background:var(--li);color:#111;padding:0 4px}
+#clk{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.6rem;background:#111;color:var(--li);padding:6px 14px;border-radius:10px}
+#dt{font-size:.9rem;color:var(--mut);margin-top:-8px}
+
+#splash::before{content:"";position:absolute;top:-30px;left:-30px;width:230px;height:230px;background:radial-gradient(var(--pu) 25%,transparent 26%) 0 0/12px 12px;opacity:.4;-webkit-mask-image:linear-gradient(135deg,#000,transparent 70%);mask-image:linear-gradient(135deg,#000,transparent 70%)}
+#splash::after{content:"";position:absolute;bottom:60px;right:-30px;width:200px;height:200px;background:radial-gradient(var(--or) 25%,transparent 26%) 0 0/12px 12px;opacity:.35;-webkit-mask-image:linear-gradient(-45deg,#000,transparent 70%);mask-image:linear-gradient(-45deg,#000,transparent 70%)}
+#splash{padding-bottom:84px}.fl{pointer-events:none;z-index:1}
+.hero{position:relative;width:min(64vw,290px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;animation:bob 3.6s ease-in-out infinite}
+.hero::before{content:"";position:absolute;inset:6%;border-radius:50%;background:var(--te);opacity:.28;border:3px dashed var(--ink)}
+.hero img{position:relative;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 0 rgba(0,0,0,.2))}
+.sp{position:absolute;font-size:1.6rem;color:var(--or);animation:tw 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
+@keyframes tw{0%,100%{transform:scale(.6) rotate(0);opacity:.5}50%{transform:scale(1.2) rotate(40deg);opacity:1}}
+.tape{position:absolute;left:-6%;right:-6%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:rotate(-2.5deg);background:#111;color:var(--li);overflow:hidden;white-space:nowrap;padding:9px 0;font-weight:900;letter-spacing:.08em;border-block:3px solid var(--te)}
+.tape div{display:inline-block;animation:mq 20s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+#enter{font-size:1.1rem;animation:pop 1.6s ease-in-out infinite}
+@keyframes pop{50%{transform:scale(1.06)}}
+/* app */
+#app{padding:14px 14px 40px;max-width:760px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mini{font-size:.8rem;font-weight:700;background:#111;color:var(--li);padding:4px 10px;border-radius:8px}
+.yr{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0}
+.yr b{font-size:2rem}
+.yr button{width:42px;height:42px;border:3px solid #111;border-radius:50%;background:var(--card);font-size:1.3rem;font-weight:900;box-shadow:3px 3px 0 #111}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.fold{position:relative;border:3px solid #111;border-radius:14px;background:var(--card);box-shadow:5px 5px 0 #111;overflow:hidden;text-align:left;padding:0}
+.fold:nth-child(3n+1){transform:rotate(-1deg)}.fold:nth-child(3n){transform:rotate(1deg)}
+.cov{height:92px;background:linear-gradient(135deg,var(--te),var(--li));display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden}
+.cov img,.cov video{width:100%;height:100%;object-fit:cover}
+.fold .nm{padding:8px 10px;font-weight:800}
+.fold small{display:block;color:var(--mut);font-weight:600}
+.now{position:absolute;top:6px;left:6px;background:var(--or);color:#111;font-size:.7rem;font-weight:900;padding:2px 7px;border:2px solid #111;border-radius:6px;transform:rotate(-4deg)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.panel{background:var(--card);border:2px dashed var(--ink);border-radius:12px;padding:12px;margin:10px 0}
+.panel label{margin-right:10px;font-weight:600;display:inline-block}
+input[type=date]{font:inherit;padding:4px;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px}
+.day{margin:18px 0 8px;font-size:1.05rem}
+.th{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.th button{aspect-ratio:1;border:3px solid #111;border-radius:10px;overflow:hidden;padding:0;background:var(--li);font-size:1.6rem}
+.th img,.th video{width:100%;height:100%;object-fit:cover;display:block}
+#view{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+#view.on{display:flex}
+#view img,#view video{max-width:100%;max-height:72vh;border-radius:10px}
+.empty{text-align:center;color:var(--mut);padding:30px 0}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#111;color:var(--li);padding:8px 14px;border-radius:10px;font-weight:700;z-index:40;display:none}
+
+@font-face{font-family:"Space Grotesk";font-weight:500 600;font-display:swap;src:url(lib/space-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700 900;font-display:swap;src:url(lib/space-grotesk-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo Black";font-display:swap;src:url(lib/archivo-black-latin-400-normal.woff2) format("woff2")}
+body{background-image:radial-gradient(rgba(122,76,245,.16) 1.5px,transparent 1.6px);background-size:16px 16px}
+.blk,.yr b,.num,.dno{font-family:"Archivo Black","Arial Black",sans-serif;font-weight:400}
+/* hero: polaroid tanggal hari ini */
+.hero{width:min(54vw,230px);flex:none}
+.hero::before{inset:-4%}
+.pola{position:absolute;width:68%;aspect-ratio:4/5;background:#fff;color:#111;border:3px solid #111;border-radius:8px;box-shadow:5px 5px 0 #111;padding:8px;display:flex;flex-direction:column;gap:4px}
+.pola.a{transform:rotate(-14deg) translateX(-26%);background:var(--pu)}
+.pola.c{transform:rotate(13deg) translateX(26%);background:var(--or)}
+.pola .in{transform:none;flex:1;border:3px solid #111;border-radius:4px;background:linear-gradient(135deg,var(--te),var(--li));display:flex;align-items:center;justify-content:center;font-size:clamp(2.6rem,16vw,4.4rem)}
+.pola b{font-size:.85rem;text-transform:uppercase}
+@media (max-height:760px){.hero{width:min(40vw,160px)}#splash{gap:9px}.tag{display:none}}
+/* kartu bulan */
+.cov{position:relative;height:96px;background:var(--c)}
+.cov::after{content:"";position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.28) 22%,transparent 23%) 0 0/10px 10px;-webkit-mask-image:linear-gradient(135deg,transparent 35%,#000);mask-image:linear-gradient(135deg,transparent 35%,#000);pointer-events:none}
+.num{font-size:3.4rem;line-height:1;color:#fff;-webkit-text-stroke:3px #111;paint-order:stroke fill;transform:rotate(-6deg)}
+.stats{display:flex;gap:10px;margin:14px 0}
+.stats div{flex:1;border:3px solid #111;border-radius:12px;box-shadow:3px 3px 0 #111;padding:8px;text-align:center;color:#111;font-weight:700;font-size:.8rem;background:var(--li)}
+.stats div:nth-child(2){background:var(--te)}.stats div:nth-child(3){background:var(--or)}
+.stats b{display:block;font-size:1.5rem}
+/* kalender */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;border:3px solid #111;border-radius:16px;background:var(--card);box-shadow:5px 5px 0 #111;padding:8px}
+.cal span{text-align:center;font-size:.72rem;font-weight:800;padding:3px 0}
+.cal button{position:relative;aspect-ratio:1;min-width:0;border:2px solid var(--ink);border-radius:9px;background:transparent;padding:0;font-weight:800}
+.cal button.has{background:var(--li);color:#111;border-color:#111}
+.cal button.today{background:var(--pu);color:#fff;border-color:#111;box-shadow:2px 2px 0 #111}
+.cal button em{position:absolute;right:2px;bottom:1px;font-style:normal;font-size:.6rem}
+.sun{color:#e0390b}.cal button.today.sun{color:#fff}.cal button.has.sun{color:#b42b05}
+.row{display:grid;grid-template-columns:58px minmax(0,1fr) 44px;gap:10px;align-items:center;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:8px;margin:8px 0;scroll-margin-top:12px}
+.row.today{border:3px solid var(--pu);box-shadow:4px 4px 0 var(--pu)}
+.dno{font-size:1.7rem;text-align:center;line-height:1}
+.row .th{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));margin-top:6px}
+.row small{color:var(--mut);font-weight:600}
+.add{width:44px;height:44px;border:3px solid #111;border-radius:12px;background:var(--li);color:#111;font-size:1.4rem;font-weight:900;padding:0}
+.apk{margin-top:26px;background:#111;color:#fff;border-radius:16px;padding:16px;border:3px solid var(--te)}
+.apk a{display:inline-block;text-decoration:none;margin-top:10px}
+.apk ol{margin:10px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<section id="splash">
+  <div class="fl" style="top:6%;left:8%;animation-delay:0s"><i>📸</i></div>
+  <div class="fl" style="top:12%;right:8%;animation-delay:-1.5s"><i>🎞️</i></div>
+  <div class="fl" style="top:40%;left:3%;animation-delay:-3s"><i>🖼️</i></div>
+  <div class="fl" style="top:44%;right:4%;animation-delay:-4s"><i>🎬</i></div>
+  <div class="fl" style="bottom:20%;left:9%;animation-delay:-2s"><i>💾</i></div>
+  <div class="fl" style="bottom:22%;right:9%;animation-delay:-5s"><i>📁</i></div>
+  <div class="hero"><div class="pola a"></div><div class="pola c"></div><div class="pola"><div class="in num" id="hd"></div><b id="hm"></b></div><span class="sp" style="top:0;left:0">✦</span><span class="sp" style="top:6%;right:-4%;animation-delay:-.6s;color:var(--pu)">✦</span><span class="sp" style="bottom:2%;left:-6%;animation-delay:-1.1s;color:var(--te)">✦</span></div>
+  <div><span class="blk b1 t1">PDD</span></div>
+  <div><span class="blk b2 t2">Team Arsip</span></div>
+  <div class="tag">Semua momen, <mark>rapi per bulan</mark>. Foto &amp; video masuk, rekap tinggal unduh ✨</div>
+  <div id="clk">--:--:--</div>
+  <div id="dt"></div>
+  <button class="btn pu" id="enter">Masuk ke Arsip →</button>
+  <div class="tape"><div>JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • JEPRET DULU • RAPIKAN KEMUDIAN • PDD ARSIP • SEMUA MOMEN TERSIMPAN • </div></div>
+</section>
+
+<main id="app"></main>
+<div id="view"></div>
+<div id="msg"></div>
+
+<script src="lib/jszip.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const p2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],DB=null,year=new Date().getFullYear(),month=null,urls={};
+
+function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',2600)}
+function tick(){const n=new Date();$('#clk').textContent=p2(n.getHours())+':'+p2(n.getMinutes())+':'+p2(n.getSeconds());$('#dt').textContent=HARI[n.getDay()]+', '+n.getDate()+' '+BLN[n.getMonth()]+' '+n.getFullYear();const h=$('#hdr');if(h)h.textContent=HARI[n.getDay()]+', '+n.getDate()+' '+BLN[n.getMonth()]+' '+n.getFullYear()+' • '+p2(n.getHours())+':'+p2(n.getMinutes())}
+function heroDate(){const n=new Date();$('#hd').textContent=n.getDate();$('#hm').textContent=BLN[n.getMonth()]+' '+n.getFullYear()}
+setInterval(tick,1000);tick();heroDate();
+
+/* penyimpanan: IndexedDB (tersimpan di perangkat) */
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('pdd-arsip',1);r.onupgradeneeded=()=>r.result.createObjectStore('f',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+function dbAll(){return new Promise(res=>{if(!DB)return res([]);try{const q=DB.transaction('f').objectStore('f').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>res([])}catch(e){res([])}})}
+function dbPut(o){return new Promise(res=>{if(!DB)return res();try{const t=DB.transaction('f','readwrite');t.objectStore('f').put(o);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+function dbDel(id){return new Promise(res=>{if(!DB)return res();try{const t=DB.transaction('f','readwrite');t.objectStore('f').delete(id);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+function url(it){return urls[it.id]||(urls[it.id]=URL.createObjectURL(it.blob))}
+const isVid=it=>it.type.startsWith('video');
+function media(it,ctl){return isVid(it)?`<video src="${url(it)}#t=0.1" preload="metadata" ${ctl?'controls autoplay':'muted playsinline'}></video>`:`<img src="${url(it)}" alt="">`}
+
+const WARNA=['#ff5a14','#17a89a','#7a4cf5','#c8e82b'];
+const inMonth=m=>{const k=year+'-'+p2(m+1);return items.filter(i=>i.date.startsWith(k)).sort((a,b)=>b.date.localeCompare(a.date)||b.added-a.added)};
+const thumb=i=>`<button data-v="${i.id}" aria-label="${esc(i.name)}">${media(i)}</button>`;
+function apkPanel(){
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return '';
+  if(location.protocol!=='https:')return `<div class="apk"><b>📦 Mau jadi APK?</b><ol><li>Unggah folder aplikasi ini ke app.netlify.com/drop</li><li>Buka alamat https yang muncul</li><li>Tombol PWABuilder akan tampil di sini</li></ol></div>`;
+  const site=new URL('./',location.href).href;
+  return `<div class="apk"><b>📦 Jadikan APK Android</b><br>Alamat aplikasi sudah terisi otomatis.<br><a class="btn" target="_blank" rel="noopener" href="https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(site)}">Buka PWABuilder →</a><ol><li>Tunggu pemeriksaan selesai</li><li>Tekan <b>Package for stores</b></li><li>Pilih <b>Android</b>, lalu unduh</li><li>Ekstrak ZIP dan pasang file .apk</li></ol></div>`;
+}
+function render(){
+  const now=new Date(),app=$('#app'),today=ymd(now);
+  if(month===null){
+    const Y=items.filter(i=>i.date.startsWith(year+'-')),vy=Y.filter(isVid).length;
+    let h=`<div class="top"><span class="blk b1" style="font-size:1.4rem;transform:rotate(-2deg)">PDD Arsip</span><span class="mini" id="hdr"></span></div>
+    <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
+    <div class="stats"><div><b>${Y.length-vy}</b>foto</div><div><b>${vy}</b>video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>hari terisi</div></div>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah foto/video</button></div><div id="upz"></div><div class="grid">`;
+    for(let m=0;m<12;m++){
+      const L=inMonth(m),v=L.filter(isVid).length,cur=(year===now.getFullYear()&&m===now.getMonth());
+      h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${L[0]?media(L[0]):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
+    }
+    app.innerHTML=h+'</div>'+apkPanel();
+  }else{
+    const L=inMonth(month),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
+    const first=new Date(year,month,1).getDay(),total=new Date(year,month+1,0).getDate();
+    let cal='<div class="cal">'+HARI.map((n,i)=>`<span class="${i?'':'sun'}">${n.slice(0,3)}</span>`).join('')+'<span></span>'.repeat(first),list='';
+    for(let n=1;n<=total;n++){
+      const d=year+'-'+p2(month+1)+'-'+p2(n),w=(first+n-1)%7,F=by[d]||[],cls=(F.length?' has':'')+(d===today?' today':'')+(w?'':' sun');
+      cal+=`<button class="${cls}" data-go="${d}" aria-label="${HARI[w]}, ${n} ${BLN[month]}">${n}${F.length?`<em>${F.length}</em>`:''}</button>`;
+      list+=`<div class="row${d===today?' today':''}" id="d-${d}"><div class="dno ${w?'':'sun'}">${n}</div><div><b class="${w?'':'sun'}">${HARI[w]}</b>${d===today?' • Hari ini':''}<br><small>${n} ${BLN[month]} ${year}${F.length?' • '+F.length+' file':''}</small>${F.length?'<div class="th">'+F.map(thumb).join('')+'</div>':''}</div><button class="add" data-add="${d}" aria-label="Unggah untuk ${n} ${BLN[month]}">＋</button></div>`;
+    }
+    app.innerHTML=`<div class="top"><button class="btn" data-back="1">← Kembali</button><span class="mini" id="hdr"></span></div>
+    <h2 style="margin:14px 0 0"><span class="blk b2">${BLN[month]} ${year}</span></h2>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah</button><button class="btn pu" data-zip="1">⬇ Unduh rekap bulan (ZIP)</button></div><div id="upz"></div>${cal}</div>${list}`;
+  }
+  tick();
+}
+
+async function save(files,dateFor){
+  let n=0,last='';
+  for(const f of files){
+    const d=dateFor(f);
+    const o={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),name:f.name,type:f.type||'image/jpeg',blob:f,date:d,added:Date.now()};
+    items.push(o);await dbPut(o);n++;last=d;
+  }
+  if(n){toast(n+' file tersimpan');if(month===null)year=+last.slice(0,4);render()}
+}
+function addFor(d){
+  const i=document.createElement('input');i.type='file';i.accept='image/*,video/*';i.multiple=true;
+  i.onchange=()=>save(i.files,()=>d);addFor.el=i;i.click();
+}
+
+function upPanel(){
+  const z=$('#upz');if(z.innerHTML){z.innerHTML='';return}
+  z.innerHTML=`<div class="panel"><b>Tanggal dokumentasi:</b><br>
+  <label><input type="radio" name="dm" value="today" checked> Hari ini</label>
+  <label><input type="radio" name="dm" value="file"> Tanggal file</label>
+  <label><input type="radio" name="dm" value="pick"> Pilih sendiri</label>
+  <input type="date" id="pd" value="${ymd(new Date())}"><br><br>
+  <input type="file" id="fi" accept="image/*,video/*" multiple></div>`;
+  $('#fi').onchange=e=>{
+    const mode=document.querySelector('input[name=dm]:checked').value,pd=$('#pd').value;
+    save(e.target.files,f=>mode==='file'?ymd(new Date(f.lastModified)):mode==='pick'&&pd?pd:ymd(new Date()));
+  };
+}
+
+async function zip(){
+  const k=year+'-'+p2(month+1),L=items.filter(i=>i.date.startsWith(k));
+  if(!L.length)return toast('Belum ada file di bulan ini');
+  if(typeof JSZip==='undefined')return toast('ZIP butuh koneksi internet');
+  toast('Menyusun ZIP…');
+  try{
+    const z=new JSZip(),used={};
+    L.forEach(i=>{const key=i.date+'/'+i.name;used[key]=(used[key]||0)+1;const nm=used[key]>1?i.name.replace(/(\.[^.]*)?$/,'_'+used[key]+'$1'):i.name;z.folder(i.date).file(nm,i.blob)});
+    const data=await z.generateAsync({type:'uint8array'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([data],{type:'application/zip'}));
+    a.download=`PDD_${year}-${p2(month+1)}_${BLN[month]}.zip`;
+    document.body.appendChild(a);a.click();a.remove();toast('ZIP siap diunduh');
+  }catch(e){toast('Gagal membuat ZIP')}
+}
+
+function openView(id){
+  const it=items.find(i=>i.id===id);if(!it)return;const v=$('#view');
+  v.innerHTML=media(it,true)+`<div style="color:#fff;font-weight:700">${esc(it.name)} • ${esc(it.date)}</div><div style="display:flex;gap:10px"><button class="btn or" data-del="${esc(id)}">Hapus</button><button class="btn" data-close="1">Tutup</button></div>`;
+  v.classList.add('on');
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='enter'){$('#splash').classList.add('off');scrollTo(0,0);return}
+  if(d.y){year+=+d.y;render()}
+  else if(d.m!==undefined){month=+d.m;render();scrollTo(0,0)}
+  else if(d.back){month=null;render();scrollTo(0,0)}
+  else if(d.up)upPanel();
+  else if(d.add)addFor(d.add);
+  else if(d.go)document.getElementById('d-'+d.go).scrollIntoView({behavior:'smooth',block:'center'});
+  else if(d.zip)zip();
+  else if(d.v)openView(d.v);
+  else if(d.close){$('#view').classList.remove('on');$('#view').innerHTML=''}
+  else if(d.del){
+    if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin hapus? Tap lagi';return}
+    items=items.filter(i=>i.id!==d.del);await dbDel(d.del);$('#view').classList.remove('on');$('#view').innerHTML='';render();toast('Dihapus');
+  }
+});
+
+if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!window.__r){window.__r=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+(async()=>{DB=await openDB();items=await dbAll();render()})();
+</script>
+</body>
+</html>
