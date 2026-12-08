@@ -2,3 +2,9 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+/config.js
+  Cache-Control: no-cache
+/*.apk
+  Content-Type: application/vnd.android.package-archive
+/pasang.html
+  Cache-Control: no-cache
