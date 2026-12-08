@@ -9,6 +9,9 @@ img{width:120px;border-radius:26px;border:3px solid #111}
 .btn{display:inline-block;font:800 1.05rem system-ui;border:3px solid #111;border-radius:12px;background:#c8e82b;color:#111;padding:.7em 1.2em;box-shadow:4px 4px 0 #111;text-decoration:none;margin:6px;cursor:pointer}
 details{text-align:left;background:#fffdf8;border:3px solid #111;border-radius:12px;padding:10px 14px;margin:10px 0}
 summary{font-weight:800;cursor:pointer}
+@keyframes layang{0%,100%{translate:0 0}50%{translate:0 -4px}}
+h1,#info,.btn,summary,img{animation:layang 3.4s ease-in-out infinite}summary{display:list-item}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body><main>
 <img src="icons/icon-192.png" alt="Ikon PDD Project">
 <h1>Pasang PDD Project</h1>

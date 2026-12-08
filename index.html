@@ -138,6 +138,17 @@ body{background-image:radial-gradient(rgba(122,76,245,.16) 1.5px,transparent 1.6
 #lform label.cek{font-weight:500;font-size:.9rem}#lform label.cek input{padding:0}
 .awas{border-color:#ff5a14}
 .row.kilat{animation:kilat 1s ease 3}@keyframes kilat{50%{background:#c8e82b;color:#111}}
+/* semua tulisan melayang; translate/rotate dipakai agar tidak menimpa transform lain */
+@keyframes layang{0%,100%{translate:0 0;rotate:0deg}25%{translate:0 -4px;rotate:-.6deg}75%{translate:0 3px;rotate:.6deg}}
+@keyframes ayun{0%,100%{translate:0 0}50%{translate:0 -3px}}
+.blk,#clk,#dt,#hdr,.aku,.tag,#splash .btn,#lform>p,#lform label:not(.cek),#lerr,.yr b,.yr button,.stats div,.fold .nm,.num,.now,.empty,.akt,.panel>b{animation:layang 3.8s ease-in-out infinite}
+.aku,#dt,.empty,.akt{display:block}.blk,#hdr,.yr b{display:inline-block}
+#app .btn,.cal span,.cal button,.dno,.row div>b,.row small,.add{animation:ayun 3s ease-in-out infinite}
+#dt{animation-delay:-.5s}#clk{animation-delay:-1.2s}.tag{animation-delay:-2s}
+.stats div:nth-child(2){animation-delay:-1.2s}.stats div:nth-child(3){animation-delay:-2.4s}
+.fold:nth-child(2n) .nm,.fold:nth-child(2n) .num{animation-delay:-1.3s}.fold:nth-child(3n) .nm,.fold:nth-child(3n) .num{animation-delay:-2.5s}
+.cal>:nth-child(3n),.row:nth-of-type(3n) *{animation-delay:-1s}.cal>:nth-child(3n+1),.row:nth-of-type(3n+1) *{animation-delay:-2s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
 </head>
 <body>
