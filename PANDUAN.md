@@ -22,20 +22,30 @@
 ### Mengaktifkan link (sekali saja)
 Settings > Pages > Deploy from a branch > **main** dan **/ (root)** > Save.
 
-### Menyambungkan arsip bersama (sekali saja)
+### Menyambungkan Google Drive (sekali saja, lebih mudah dari komputer)
 Selama belum disambungkan, unggahan hanya tersimpan di perangkat masing-masing.
 
-1. Daftar di https://supabase.com dan buat proyek baru.
-2. Authentication > Users > Add user > Create new user
-   - Email: `tim@dokumentasi27.app`
-   - Password: kata sandi tim
-   - Centang **Auto Confirm User**
-3. SQL Editor > tempel seluruh isi `setup.sql` > Run.
-4. Isi `url` (Project URL) dan `key` (Publishable key) di `config.js`, lalu Commit.
-   **Jangan pernah memakai secret key**, dan jangan menulis kata sandi di repo ini.
+1. Buka https://script.google.com dengan akun Google tempat file ingin disimpan > **New project**.
+2. Hapus isi editor, tempel seluruh isi `google-drive.gs`, lalu simpan.
+3. Di kiri, **Services** > **+** > pilih **Drive API** > **Add**.
+4. **Project Settings** (ikon roda gigi) > **Script properties** > **Add script property**
+   - Property: `SANDI`
+   - Value: kata sandi tim
+5. Kembali ke **Editor**, pilih fungsi **siapkan** > **Run** > izinkan akses.
+   Jika muncul "Google hasn't verified this app": **Advanced** > **Go to ... (unsafe)**.
+   Peringatan itu muncul karena skrip buatan sendiri.
+6. **Deploy** > **New deployment** > ikon roda gigi > **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+7. **Deploy**, salin alamat **Web app** (berakhiran `/exec`).
+8. Isikan ke `drive` di `config.js`, lalu Commit.
+
+File tersimpan di Drive pada folder **PDD Arsip - Dokumentasi 27**, per bulan.
+Yang dihapus lewat aplikasi masuk ke Sampah Drive (bisa dipulihkan 30 hari).
+File yang ditaruh langsung ke Drive tidak muncul di aplikasi.
 
 File yang sudah terunggah sebelum tersambung bisa dipindahkan lewat tombol
-**Pindahkan ke Arsip Bersama** di perangkat masing-masing.
+**Pindahkan ke Google Drive** di perangkat masing-masing.
 
 ### Membuat APK
 1. Buka https://www.pwabuilder.com dan tempel link arsip.
@@ -43,15 +53,16 @@ File yang sudah terunggah sebelum tersambung bisa dipindahkan lewat tombol
 3. Ganti nama file .apk menjadi `PDD-Arsip.apk`, unggah ke repo ini
    (Add file > Upload files). Tombol unduh APK muncul di halaman pemasangan.
 
-### Batas paket gratis Supabase
-1 GB penyimpanan, 5 GB transfer per bulan, 50 MB per file. Proyek dijeda jika
-seminggu tidak dipakai. Unduh rekap tiap akhir bulan, lalu hapus file lama.
+### Batas
+Google Drive gratis 15 GB (berbagi dengan Gmail dan Google Foto). Maksimal 500 MB per file.
+Video besar butuh waktu untuk diunggah dan dibuka; biarkan aplikasi tetap terbuka.
 
 ## Keamanan data
-- Isi foto/video, gambar kecil, nama file, dan nama pengunggah dienkripsi (AES-256-GCM)
-  di perangkat sebelum disimpan. Tanggal, jenis, ukuran, dan jenis perangkat tidak dienkripsi.
-- Kuncinya dibuat dari kata sandi tim. **Jika kata sandi diganti atau lupa,
-  file lama tidak bisa dibuka.** Unduh semua rekap sebelum mengganti sandi.
+- **Di Google Drive file tidak dienkripsi oleh aplikasi**, agar bisa dilihat langsung di Drive.
+  Keamanannya mengikuti akun Google pemilik: aktifkan verifikasi 2 langkah dan jangan bagikan foldernya.
+- Sebelum tersambung ke Drive, file yang tersimpan di perangkat dienkripsi (AES-256-GCM).
+- Kata sandi tim diperiksa oleh skrip di akun Google Anda. Mengganti nilai `SANDI`
+  membuat semua perangkat harus masuk lagi. File di Drive tetap bisa dibuka.
 - File ZIP hasil unduhan tidak terenkripsi. Simpan di tempat aman.
 - **Ingat saya di perangkat ini:** tidak perlu mengisi sandi lagi di perangkat itu.
   Jangan dicentang di HP pinjaman atau komputer umum. Tekan **Keluar** untuk menghapusnya.

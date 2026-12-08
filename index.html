@@ -193,11 +193,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script src="config.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const C=window.PDD||{},SIAP=!!(C.url&&C.key),BASE=(C.url||'').replace(/\/+$/,'');
+const C=window.PDD||{},SIAP=!!C.drive;
 const BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const WARNA=['#ff5a14','#17a89a','#7a4cf5','#c8e82b'];
-const MAKS=50*1024*1024; // batas per file paket gratis Supabase
+const MAKS=500*1024*1024,POTONG=5*1024*1024; // potongan harus kelipatan 256 KB
 const p2=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -238,69 +238,61 @@ const ingat=()=>(simpan.set('pdd-keluar',null),brankas('readwrite',s=>s.put({S,K
 const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('sesi')));
 async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||!x.KUNCI)return false;S=x.S;KUNCI=x.KUNCI;return true}
 
-/* ===== sambungan ke server ===== */
-async function auth(tipe,body){
-  const r=await fetch(BASE+'/auth/v1/token?grant_type='+tipe,{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.error_description||j.msg||'Gagal masuk');e.status=r.status;throw e}
-  return {at:j.access_token,rt:j.refresh_token,exp:Date.now()+j.expires_in*1000};
+/* ===== sambungan ke Google Drive (Apps Script) ===== */
+async function drive(aksi,data={}){
+  let j;
+  // text/plain agar tidak memicu preflight CORS, yang tidak didukung Apps Script
+  try{j=await(await fetch(C.drive,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,token:S&&S.token,...data})})).json()}
+  catch(e){throw new Error('koneksi ke Drive gagal')}
+  if(!j.ok){if(j.kode===401)keluar();const e=new Error(j.pesan||'Drive menolak');e.status=j.kode;throw e}
+  return j;
 }
-let segar=null;
-async function token(){
-  if(!S)throw new Error('Belum masuk');
-  if(Date.now()>S.exp-60000){
-    segar=segar||auth('refresh_token',{refresh_token:S.rt}).then(n=>{S={...S,...n};if(S.ingat)ingat()}).catch(e=>{if(e.status===400||e.status===401)keluar();throw e}).finally(()=>segar=null);
-    await segar;
+const keB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(blob)});
+const dariB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function kirimDrive(blob,info,progres){
+  const {sesi,added}=await drive('mulai',{...info,size:blob.size});
+  for(let off=0;;off+=POTONG){
+    const r=await drive('potong',{sesi,offset:off,data:await keB64(blob.slice(off,off+POTONG))});
+    progres(Math.min(1,(off+POTONG)/blob.size));
+    if(r.selesai)return {id:r.id,added};
+    if(off+POTONG>=blob.size)throw new Error('unggahan tidak selesai');
   }
-  return S.at;
 }
-async function api(path,o={}){
-  const t=await token();
-  const r=await fetch(BASE+path,{...o,headers:{apikey:C.key,Authorization:'Bearer '+t,...(o.headers||{})}});
-  if(!r.ok){if(r.status===401)keluar();throw new Error('Server menolak ('+r.status+')')}
-  return r;
+async function ambilDrive(it,progres){
+  const bagian=[];
+  for(let off=0;;){
+    const r=await drive('ambil',{id:it.id,offset:off});bagian.push(dariB64(r.data));off=r.berikut;
+    if(progres)progres(off/r.total);
+    if(off>=r.total)return new Blob(bagian,{type:it.type});
+  }
 }
-const jsonBody=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+
 async function ambilDaftar(){
   let semua=[];
   if(!SIAP){
     semua=(await bacaLama()).map(f=>({id:f.id,name:f.name,type:f.type,date:f.date,added:f.added,size:f.blob.size,path:'L:'+f.id,thumb:f.tblob?'T:'+f.id:(f.type.startsWith('image')?'L:'+f.id:null),uploader:f.uploader||'Saya',device:f.device||perangkat(),_f:f})).sort((a,b)=>b.added-a.added);
   }else{
-    for(let off=0;;off+=1000){const p=await(await api(`/rest/v1/media?select=*&order=added.desc,id.desc&limit=1000&offset=${off}`)).json();semua=semua.concat(p);if(p.length<1000)break}
+    return (await drive('daftar')).items.map(i=>({...i,path:i.id}));
   }
   return Promise.all(semua.map(async i=>({...i,name:await bukaTeks(i.name),uploader:await bukaTeks(i.uploader)})));
 }
-async function tautan(paths){
+async function tautan(paths,progres){
   const perlu=[...new Set(paths)].filter(p=>p&&!links[p]);
-  if(perlu.length){
-    let alamat={};
-    if(SIAP){
-      const r=await(await api('/storage/v1/object/sign/'+C.bucket,jsonBody({expiresIn:3600,paths:perlu}))).json();
-      r.forEach((x,i)=>{if(x.signedURL)alamat[x.path||perlu[i]]=BASE+'/storage/v1'+x.signedURL});
-    }
+  if(!SIAP){
     await Promise.all(perlu.map(async p=>{
-      try{
-        const it=items.find(i=>i.path===p||i.thumb===p);if(!it)return;
-        let b;
-        if(SIAP){const r=await fetch(alamat[p]);if(!r.ok)return;b=await r.blob()}else b=p[0]==='T'?it._f.tblob:it._f.blob;
-        links[p]=URL.createObjectURL(await bukaBlob(b,p===it.thumb&&p!==it.path?'image/jpeg':it.type));
-      }catch(e){}
+      try{const it=items.find(i=>i.path===p||i.thumb===p);if(!it)return;
+        links[p]=URL.createObjectURL(await bukaBlob(p[0]==='T'?it._f.tblob:it._f.blob,p[0]==='T'?'image/jpeg':it.type))}catch(e){}
     }));
+  }else{
+    const kecil=perlu.filter(p=>items.some(i=>i.thumb===p));
+    for(let n=0;n<kecil.length;n+=40){
+      const g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar;
+      for(const id in g)links[id]=URL.createObjectURL(new Blob([dariB64(g[id])],{type:'image/jpeg'}));
+    }
+    for(const p of perlu){const it=items.find(i=>i.path===p);if(it)links[p]=URL.createObjectURL(await ambilDrive(it,progres))}
   }
   return p=>links[p];
 }
-async function kirim(path,blob,type,progres){
-  const t=await token();
-  return new Promise((ok,no)=>{
-    const x=new XMLHttpRequest();x.open('POST',`${BASE}/storage/v1/object/${C.bucket}/${path}`);
-    x.setRequestHeader('apikey',C.key);x.setRequestHeader('Authorization','Bearer '+t);x.setRequestHeader('Content-Type',type);
-    if(progres)x.upload.onprogress=e=>e.lengthComputable&&progres(e.loaded/e.total);
-    x.onload=()=>x.status<300?ok():no(new Error(x.status===413?'file terlalu besar':'server menolak ('+x.status+')'));
-    x.onerror=()=>no(new Error('koneksi terputus'));x.send(blob);
-  });
-}
-const buang=path=>api(`/storage/v1/object/${C.bucket}/${path}`,{method:'DELETE'}).catch(()=>{});
-
 /* gambar kecil agar hemat kuota */
 function kecil(file,type){
   return new Promise(done=>{
@@ -325,20 +317,17 @@ async function unggah(files,dateFor){
       const type=jenis({type:(f.blob||f).type||f.type||'',name:f.name});
       if(!type)throw new Error('bukan foto atau video');
       const blob=f.blob||f;
-      if(SIAP&&blob.size>MAKS-32)throw new Error('lebih dari 50 MB');
-      const id=Date.now()+'-'+Math.random().toString(36).slice(2,8),ext=((f.name.match(/\.([a-z0-9]{1,5})$/i)||[])[1]||(type.startsWith('video')?'mp4':'jpg')).toLowerCase();
-      const path='asli/'+id+'.'+ext;
+      if(SIAP&&blob.size>MAKS)throw new Error('lebih dari 500 MB');
+      const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
       if(!SIAP){
         const t0=await kecil(blob,type),rec={enc:1,id,name:await kunciTeks(f.name),type,blob:await kunciBlob(blob),tblob:t0&&await kunciBlob(t0),date:dateFor(f),added:Date.now(),uploader:await kunciTeks(S.nama),device:perangkat()};
         await simpanLokal(rec);items=await ambilDaftar();ok++;last=rec.date;berhasil.push(f);continue;
       }
-      await kirim(path,await kunciBlob(blob),'application/octet-stream',lapor);
+      const info={name:f.name,type,date:dateFor(f),uploader:S.nama,device:perangkat()};
+      const h=await kirimDrive(blob,info,lapor);
       let thumb=null;const t=await kecil(blob,type);
-      if(t){try{await kirim('kecil/'+id+'.jpg',await kunciBlob(t),'application/octet-stream');thumb='kecil/'+id+'.jpg'}catch(e){}}
-      const row={id,name:await kunciTeks(f.name),type,date:dateFor(f),added:Date.now(),size:blob.size,path,thumb,uploader:await kunciTeks(S.nama),device:perangkat()};
-      try{await api('/rest/v1/media',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)})}
-      catch(e){await buang(path);if(thumb)await buang(thumb);throw e}
-      items.unshift({...row,name:f.name,uploader:S.nama});ok++;last=row.date;berhasil.push(f);
+      if(t){try{thumb=(await drive('kecil',{id:h.id,data:await keB64(t)})).thumb}catch(e){}}
+      items.unshift({...info,id:h.id,path:h.id,thumb,added:h.added,size:blob.size});ok++;last=info.date;berhasil.push(f);
     }catch(e){gagal.push(f.name+' ('+e.message+')')}
   }
   sibuk=false;bar.style.display='none';
@@ -373,7 +362,7 @@ function render(){
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
     <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
-    ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Arsip Bersama</button></div>`:''}<div class="grid">`;
+    ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
       h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan Ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${sampul?gbr(sampul):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
@@ -402,17 +391,18 @@ function upPanel(){
   const z=$('#upz');if(z.innerHTML){z.innerHTML='';return}
   z.innerHTML=`<div class="panel"><b>Tanggal dokumentasi:</b><br>
   <label><input type="radio" name="dm" value="today" checked> Hari ini</label><label><input type="radio" name="dm" value="file"> Tanggal file</label><label><input type="radio" name="dm" value="pick"> Pilih sendiri</label>
-  <input type="date" id="pd" value="${ymd(new Date())}"><br><br><input type="file" id="fi" accept="image/*,video/*" multiple><br><small>Ukuran maksimal 50 MB per file.</small></div>`;
+  <input type="date" id="pd" value="${ymd(new Date())}"><br><br><input type="file" id="fi" accept="image/*,video/*" multiple><br><small>Ukuran maksimal 500 MB per file.</small></div>`;
   $('#fi').onchange=e=>{const mode=document.querySelector('input[name=dm]:checked').value,pd=$('#pd').value;unggah(e.target.files,f=>mode==='file'?ymd(new Date(f.lastModified)):mode==='pick'&&pd?pd:ymd(new Date()))};
 }
 async function zip(){
   const L=inMonth(month);
   if(!L.length)return toast('Belum ada file di bulan ini');
   try{
-    const z=new JSZip(),used={},u=await tautan(L.map(i=>i.path));
+    const z=new JSZip(),used={};
     for(const [n,i] of L.entries()){
       toast(`Mengambil file ${n+1}/${L.length}…`,60000);
-      const r=await fetch(u(i.path));if(!r.ok)throw 0;
+      const u=(await tautan([i.path]))(i.path);if(!u)throw 0;
+      const r=await fetch(u);
       const key=i.date+'/'+i.name;used[key]=(used[key]||0)+1;
       z.folder(i.date).file(used[key]>1?i.name.replace(/(\.[^.]*)?$/,'_'+used[key]+'$1'):i.name,await r.blob());
     }
@@ -422,7 +412,7 @@ async function zip(){
 }
 async function openView(id){
   const it=items.find(i=>i.id===id);if(!it)return;
-  toast('Membuka file…',60000);let url;try{url=(await tautan([it.path]))(it.path)}catch(e){}
+  toast('Membuka file…',60000);let url;try{url=(await tautan([it.path],p=>toast(`Membuka file… ${Math.round(p*100)}%`,60000)))(it.path)}catch(e){}
   if(!url)return toast('File tidak dapat dibuka. Periksa koneksi internet.');
   $('#msg').style.display='none';
   const v=$('#view'),unduh=url;
@@ -462,7 +452,7 @@ async function bukaArsip(){
   if(!SIAP)await amankan();
   try{items=await ambilDaftar()}catch(e){toast('Tidak dapat memuat arsip. Periksa koneksi internet.')}
   lama=SIAP?await bacaLama():[];render();
-  clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},10000);
+  clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},30000);
 }
 function keluar(){lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
@@ -470,13 +460,13 @@ $('#lform').onsubmit=async e=>{
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
   $('#lbtn').disabled=true;$('#lerr').textContent='';
   try{
-    if(SIAP)S={...await auth('password',{email:C.email,password:$('#sandi').value}),nama};
+    if(SIAP){S=null;S={token:(await drive('masuk',{sandi:$('#sandi').value})).token,nama}}
     else{if(await sidik($('#sandi').value)!==SIDIK)throw{status:400};S={nama}}
     KUNCI=await buatKunci($('#sandi').value);
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }
-  catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':'Gagal masuk. Periksa koneksi internet.'}
+  catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Gagal masuk. Periksa koneksi internet.'}
   $('#lbtn').disabled=false;
 };
 
@@ -521,7 +511,7 @@ document.addEventListener('click',async e=>{
   else if(d.del){
     if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin? Tekan lagi';return}
     const it=items.find(i=>i.id===d.del);
-    try{if(SIAP){await api('/rest/v1/media?id=eq.'+encodeURIComponent(it.id),{method:'DELETE'});await buang(it.path);if(it.thumb)await buang(it.thumb)}else await hapusLokal(it.id);items=items.filter(i=>i!==it);tutup();render();toast('File dihapus')}
+    try{if(SIAP)await drive('hapus',{id:it.id});else await hapusLokal(it.id);items=items.filter(i=>i!==it);tutup();render();toast('File dihapus')}
     catch(x){toast('Gagal menghapus file')}
   }
 });

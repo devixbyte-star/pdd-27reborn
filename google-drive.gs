@@ -1,0 +1,168 @@
+/**
+ * PDD Arsip - penyimpanan Google Drive. Tempel di script.google.com (lihat PANDUAN.md).
+ * Kata sandi TIDAK ditulis di sini: isi di Project Settings > Script properties > SANDI.
+ */
+var FOLDER = 'PDD Arsip - Dokumentasi 27';
+var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var API = 'https://www.googleapis.com/drive/v3/files';
+var MAKS = 500 * 1024 * 1024;
+
+/** Jalankan sekali dari editor untuk memberi izin dan membuat folder. */
+function siapkan() {
+  if (!props_().getProperty('SANDI')) throw new Error('Isi dulu Script property bernama SANDI');
+  var f = akar_();
+  panggil_(API + '?pageSize=1');
+  Logger.log('Siap. Folder: ' + f.getUrl());
+}
+
+function doPost(e) {
+  try {
+    var q = JSON.parse(e.postData.contents);
+    if (q.aksi === 'masuk') return balas_(masuk_(q.sandi));
+    if (!sah_(q.token)) return balas_({ ok: false, kode: 401, pesan: 'Sesi berakhir' });
+    var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
+                 ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_ }[q.aksi];
+    if (!aksi) throw new Error('Perintah tidak dikenal');
+    var h = aksi(q); h.ok = true;
+    return balas_(h);
+  } catch (x) {
+    return balas_({ ok: false, pesan: String(x.message || x) });
+  }
+}
+
+function balas_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function props_() { return PropertiesService.getScriptProperties(); }
+
+/* ---------- masuk ---------- */
+function tanda_(teks) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(teks, 'pdd|' + props_().getProperty('SANDI')));
+}
+function masuk_(sandi) {
+  var c = CacheService.getScriptCache(), gagal = Number(c.get('gagal') || 0);
+  if (gagal >= 30) return { ok: false, kode: 429, pesan: 'Terlalu banyak percobaan. Tunggu 10 menit.' };
+  var benar = props_().getProperty('SANDI');
+  if (!benar || sandi !== benar) {
+    c.put('gagal', String(gagal + 1), 600);
+    Utilities.sleep(1000);
+    return { ok: false, kode: 400, pesan: 'Kata sandi salah' };
+  }
+  var sampai = String(Date.now() + 90 * 24 * 3600 * 1000);
+  return { ok: true, token: sampai + '.' + tanda_(sampai) };
+}
+function sah_(token) {
+  var p = String(token || '').split('.');
+  return p.length === 2 && Number(p[0]) > Date.now() && tanda_(p[0]) === p[1];
+}
+
+/* ---------- folder ---------- */
+function sub_(induk, nama) {
+  var it = induk.getFoldersByName(nama);
+  return it.hasNext() ? it.next() : induk.createFolder(nama);
+}
+function akar_() {
+  var id = props_().getProperty('FOLDER_ID');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  var baru = sub_(DriveApp.getRootFolder(), FOLDER);
+  props_().setProperty('FOLDER_ID', baru.getId());
+  return baru;
+}
+function folderTersimpan_(nama) {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try { return sub_(akar_(), nama); } finally { kunci.releaseLock(); }
+}
+
+/* ---------- Drive API ---------- */
+function panggil_(url, opsi) {
+  var o = opsi || {};
+  o.muteHttpExceptions = true;
+  o.headers = o.headers || {};
+  o.headers.Authorization = 'Bearer ' + ScriptApp.getOAuthToken();
+  var r = UrlFetchApp.fetch(url, o), k = r.getResponseCode();
+  if (k >= 400) throw new Error('Drive menolak (' + k + ')');
+  return r;
+}
+/** Hanya file buatan aplikasi ini yang boleh dibaca atau dihapus. */
+function milik_(id) {
+  if (!/^[\w-]+$/.test(String(id))) throw new Error('ID tidak sah');
+  var f = JSON.parse(panggil_(API + '/' + id + '?fields=id,size,trashed,appProperties').getContentText());
+  if (f.trashed || !f.appProperties || f.appProperties.pdd !== '1') throw new Error('File tidak ditemukan');
+  return f;
+}
+
+function daftar_() {
+  var semua = [], hal = '';
+  var cari = encodeURIComponent("appProperties has { key='pdd' and value='1' } and trashed=false");
+  do {
+    var j = JSON.parse(panggil_(API + '?pageSize=1000&q=' + cari +
+      '&fields=nextPageToken,files(id,name,mimeType,size,appProperties)' + (hal ? '&pageToken=' + hal : '')).getContentText());
+    j.files.forEach(function (f) {
+      var p = f.appProperties;
+      semua.push({ id: f.id, name: f.name, type: f.mimeType, size: Number(f.size), date: p.tanggal,
+                   added: Number(p.waktu), uploader: p.oleh, device: p.alat, thumb: p.kecil || null });
+    });
+    hal = j.nextPageToken || '';
+  } while (hal);
+  semua.sort(function (a, b) { return b.added - a.added; });
+  return { items: semua };
+}
+
+/* ---------- unggah bertahap ---------- */
+function mulai_(q) {
+  if (!/^(image|video)\//.test(q.type)) throw new Error('Hanya foto atau video');
+  if (!(q.size > 0 && q.size <= MAKS)) throw new Error('Ukuran file tidak diizinkan');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date)) throw new Error('Tanggal tidak sah');
+  var bulan = folderTersimpan_(q.date.slice(0, 7) + ' ' + BULAN[Number(q.date.slice(5, 7)) - 1]);
+  var waktu = Date.now();
+  var r = panggil_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+    method: 'post', contentType: 'application/json',
+    headers: { 'X-Upload-Content-Type': q.type, 'X-Upload-Content-Length': String(q.size) },
+    payload: JSON.stringify({ name: String(q.name).slice(0, 150), parents: [bulan.getId()], mimeType: q.type,
+      appProperties: { pdd: '1', tanggal: q.date, waktu: String(waktu),
+                       oleh: String(q.uploader).slice(0, 30), alat: String(q.device).slice(0, 20) } })
+  });
+  var h = r.getHeaders(), sesi = Utilities.getUuid();
+  CacheService.getScriptCache().put('u' + sesi, JSON.stringify({ url: h.Location || h.location, size: q.size, type: q.type }), 21600);
+  return { sesi: sesi, added: waktu };
+}
+function potong_(q) {
+  var s = JSON.parse(CacheService.getScriptCache().get('u' + q.sesi) || 'null');
+  if (!s) throw new Error('Sesi unggah berakhir');
+  var isi = Utilities.base64Decode(q.data), akhir = q.offset + isi.length - 1;
+  var r = panggil_(s.url, { method: 'put', contentType: s.type, payload: isi, followRedirects: false,
+    headers: { 'Content-Range': 'bytes ' + q.offset + '-' + akhir + '/' + s.size } });
+  if (r.getResponseCode() === 308) return { selesai: false };
+  return { selesai: true, id: JSON.parse(r.getContentText()).id };
+}
+function simpanKecil_(q) {
+  milik_(q.id);
+  var blob = Utilities.newBlob(Utilities.base64Decode(q.data), 'image/jpeg', q.id + '.jpg');
+  var k = folderTersimpan_('_gambar kecil').createFile(blob);
+  panggil_(API + '/' + q.id, { method: 'patch', contentType: 'application/json',
+    payload: JSON.stringify({ appProperties: { kecil: k.getId() } }) });
+  return { thumb: k.getId() };
+}
+
+/* ---------- baca dan hapus ---------- */
+function ambilKecil_(q) {
+  var induk = folderTersimpan_('_gambar kecil').getId(), hasil = {};
+  q.ids.slice(0, 40).forEach(function (id) {
+    try {
+      var f = DriveApp.getFileById(id), p = f.getParents();
+      if (p.hasNext() && p.next().getId() === induk) hasil[id] = Utilities.base64Encode(f.getBlob().getBytes());
+    } catch (x) {}
+  });
+  return { gambar: hasil };
+}
+function ambil_(q) {
+  var f = milik_(q.id), total = Number(f.size);
+  var akhir = Math.min(total, q.offset + 6 * 1024 * 1024) - 1;
+  var r = panggil_(API + '/' + q.id + '?alt=media', { headers: { Range: 'bytes=' + q.offset + '-' + akhir } });
+  return { data: Utilities.base64Encode(r.getContent()), berikut: akhir + 1, total: total };
+}
+function hapus_(q) {
+  var f = milik_(q.id);
+  DriveApp.getFileById(q.id).setTrashed(true); // masuk Sampah, bisa dipulihkan 30 hari
+  if (f.appProperties.kecil) { try { DriveApp.getFileById(f.appProperties.kecil).setTrashed(true); } catch (x) {} }
+  return {};
+}
