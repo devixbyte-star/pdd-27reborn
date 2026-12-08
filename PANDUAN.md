@@ -53,3 +53,5 @@ seminggu tidak dipakai. Unduh rekap tiap akhir bulan, lalu hapus file lama.
 - Kuncinya dibuat dari kata sandi tim. **Jika kata sandi diganti atau lupa,
   file lama tidak bisa dibuka.** Unduh semua rekap sebelum mengganti sandi.
 - File ZIP hasil unduhan tidak terenkripsi. Simpan di tempat aman.
+- **Ingat saya di perangkat ini:** tidak perlu mengisi sandi lagi di perangkat itu.
+  Jangan dicentang di HP pinjaman atau komputer umum. Tekan **Keluar** untuk menghapusnya.

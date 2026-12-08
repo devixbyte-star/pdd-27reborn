@@ -165,6 +165,7 @@ body{background-image:radial-gradient(rgba(122,76,245,.16) 1.5px,transparent 1.6
     <label for="nama">Nama Anda</label><input id="nama" type="text" maxlength="30" autocomplete="name" required>
     <label for="sandi">Kata Sandi</label><input id="sandi" type="password" autocomplete="current-password" required>
     <label class="cek"><input type="checkbox" id="lihat"> Tampilkan kata sandi</label>
+    <label class="cek"><input type="checkbox" id="ingat" checked> Ingat saya di perangkat ini</label>
     <div id="lerr" role="alert"></div>
     <button class="btn pu" id="lbtn" type="submit">Buka Arsip</button>
   </form>
@@ -230,6 +231,13 @@ async function bukaTeks(t){
   try{return await (await bukaBlob(new Blob([Uint8Array.from(atob(t.slice(4)),c=>c.charCodeAt(0))]),'text/plain')).text()}catch(e){return '(terkunci)'}
 }
 
+/* ===== ingat login: yang disimpan kunci non-ekspor dan token sesi, bukan kata sandi ===== */
+function brankas(mode,aksi){return new Promise(res=>{try{const r=indexedDB.open('pdd-ingat',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>res(null);r.onsuccess=()=>{const d=r.result,t=d.transaction('s',mode),q=aksi(t.objectStore('s'));t.oncomplete=()=>{d.close();res(q.result)};t.onerror=t.onabort=()=>{d.close();res(null)}}}catch(e){res(null)}})}
+const ingat=()=>(simpan.set('pdd-keluar',null),brankas('readwrite',s=>s.put({S,KUNCI,online:SIAP},'sesi')));
+// tanda ditulis seketika, agar Keluar tetap berlaku walau aplikasi langsung ditutup
+const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('sesi')));
+async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||!x.KUNCI)return false;S=x.S;KUNCI=x.KUNCI;return true}
+
 /* ===== sambungan ke server ===== */
 async function auth(tipe,body){
   const r=await fetch(BASE+'/auth/v1/token?grant_type='+tipe,{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -241,7 +249,7 @@ let segar=null;
 async function token(){
   if(!S)throw new Error('Belum masuk');
   if(Date.now()>S.exp-60000){
-    segar=segar||auth('refresh_token',{refresh_token:S.rt}).then(n=>{S={...S,...n}}).catch(e=>{if(e.status===400||e.status===401)keluar();throw e}).finally(()=>segar=null);
+    segar=segar||auth('refresh_token',{refresh_token:S.rt}).then(n=>{S={...S,...n};if(S.ingat)ingat()}).catch(e=>{if(e.status===400||e.status===401)keluar();throw e}).finally(()=>segar=null);
     await segar;
   }
   return S.at;
@@ -456,7 +464,7 @@ async function bukaArsip(){
   lama=SIAP?await bacaLama():[];render();
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},10000);
 }
-function keluar(){Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function keluar(){lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
@@ -465,6 +473,7 @@ $('#lform').onsubmit=async e=>{
     if(SIAP)S={...await auth('password',{email:C.email,password:$('#sandi').value}),nama};
     else{if(await sidik($('#sandi').value)!==SIDIK)throw{status:400};S={nama}}
     KUNCI=await buatKunci($('#sandi').value);
+    S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }
   catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':'Gagal masuk. Periksa koneksi internet.'}
@@ -496,7 +505,7 @@ async function pindah(){
 
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(t.id==='enter'){$('#splash').classList.add('off');S?bukaArsip():bukaLogin();return}
+  if(t.id==='enter'){if(S||await pulihkan())bukaArsip();else bukaLogin();$('#splash').classList.add('off');return}
   if(d.y){year+=+d.y;render()}
   else if(d.m!==undefined){month=+d.m;render();scrollTo(0,0)}
   else if(d.back){month=null;render();scrollTo(0,0)}
