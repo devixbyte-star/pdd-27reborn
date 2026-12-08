@@ -420,7 +420,7 @@ function render(){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
       h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan Ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${sampul?gbr(sampul):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
     }
-    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar"><a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
+    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?'<a class="btn te" target="_blank" rel="noopener" href="https://drive.google.com/drive/search?q=Dokumentasi%2027">📁 Buka Google Drive</a>':''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
   }else{
     const L=inMonth(month),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
     const first=new Date(year,month,1).getDay(),total=new Date(year,month+1,0).getDate();
