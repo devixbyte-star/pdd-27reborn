@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PDD Arsip</title>
+<title>PDD Project</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#17a89a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="PDD Arsip">
+<meta name="apple-mobile-web-app-title" content="PDD Project">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -356,9 +356,8 @@ function render(){
   const now=new Date(),today=ymd(now);
   if(month===null){
     const Y=items.filter(i=>i.date.startsWith(year+'-')),vy=Y.filter(isVid).length;
-    let h=`<div class="top"><span class="blk b1" style="font-size:1.3rem;transform:rotate(-2deg)">PDD Arsip</span><span class="mini" id="hdr"></span></div>
+    let h=`<div class="top"><span class="blk b1" style="font-size:1.3rem;transform:rotate(-2deg)">PDD Project</span><span class="mini" id="hdr"></span></div>
     <div class="aku">Masuk sebagai <b>${esc(S.nama)}</b> • ${perangkat()}</div>
-    ${SIAP?'':'<div class="panel awas">⚠️ <b>Mode perangkat ini saja.</b> Unggahan belum terlihat di perangkat lain karena penyimpanan bersama belum disambungkan.</div>'}
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
     <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
@@ -435,7 +434,7 @@ async function cek(){
   if(baru.length){
     const t=baru.length===1?`${baru[0].uploader} (${baru[0].device}) mengunggah ${isVid(baru[0])?'video':'foto'} baru`:`${baru.length} file baru diunggah`;
     toast('🔔 '+t,6000);
-    if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification('PDD Arsip',{body:t,icon:'icons/icon-192.png'})).catch(()=>{});
+    if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification('PDD Project',{body:t,icon:'icons/icon-192.png'})).catch(()=>{});
   }
   if(!$('#upz')?.innerHTML)render();
 }
