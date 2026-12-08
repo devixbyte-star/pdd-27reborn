@@ -210,6 +210,26 @@ function perangkat(){const u=navigator.userAgent;if(/iPhone/.test(u))return 'iPh
 function jenis(f){if(/^(image|video)\//.test(f.type))return f.type;const x=(f.name.split('.').pop()||'').toLowerCase();return {mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',mkv:'video/x-matroska','3gp':'video/3gpp',avi:'video/x-msvideo',png:'image/png',gif:'image/gif',webp:'image/webp',heic:'image/heic',jpg:'image/jpeg',jpeg:'image/jpeg'}[x]||''}
 const isVid=it=>it.type.startsWith('video');
 
+/* ===== enkripsi AES-256-GCM; kunci dibuat dari kata sandi dan hanya ada di memori ===== */
+let KUNCI=null;
+const TANDA=new TextEncoder().encode('PDD1');
+async function buatKunci(sandi){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(sandi),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('dokumentasi27-data-v1'),iterations:600000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function sandikan(buf){const iv=crypto.getRandomValues(new Uint8Array(12));return [TANDA,iv,new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KUNCI,buf))]}
+const kunciBlob=async b=>new Blob(await sandikan(await b.arrayBuffer()),{type:'application/octet-stream'});
+async function bukaBlob(b,type){
+  const kepala=new Uint8Array(await b.slice(0,16).arrayBuffer());
+  if(!TANDA.every((x,i)=>kepala[i]===x))return new Blob([b],{type}); // file lama yang belum dienkripsi
+  return new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:kepala.slice(4,16)},KUNCI,await b.slice(16).arrayBuffer())],{type});
+}
+async function kunciTeks(t){const b=new Uint8Array(await new Blob(await sandikan(new TextEncoder().encode(t))).arrayBuffer());return 'enc:'+btoa(String.fromCharCode(...b))}
+async function bukaTeks(t){
+  if(!String(t).startsWith('enc:'))return t;
+  try{return await (await bukaBlob(new Blob([Uint8Array.from(atob(t.slice(4)),c=>c.charCodeAt(0))]),'text/plain')).text()}catch(e){return '(terkunci)'}
+}
+
 /* ===== sambungan ke server ===== */
 async function auth(tipe,body){
   const r=await fetch(BASE+'/auth/v1/token?grant_type='+tipe,{method:'POST',headers:{apikey:C.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -234,24 +254,32 @@ async function api(path,o={}){
 }
 const jsonBody=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 async function ambilDaftar(){
-  if(!SIAP){
-    const L=await bacaLama();
-    return L.map(f=>({id:f.id,name:f.name,type:f.type,date:f.date,added:f.added,size:f.blob.size,path:'L:'+f.id,thumb:f.tblob?'T:'+f.id:(f.type.startsWith('image')?'L:'+f.id:null),uploader:f.uploader||'Saya',device:f.device||perangkat(),_f:f})).sort((a,b)=>b.added-a.added);
-  }
   let semua=[];
-  for(let off=0;;off+=1000){const p=await(await api(`/rest/v1/media?select=*&order=added.desc,id.desc&limit=1000&offset=${off}`)).json();semua=semua.concat(p);if(p.length<1000)return semua}
+  if(!SIAP){
+    semua=(await bacaLama()).map(f=>({id:f.id,name:f.name,type:f.type,date:f.date,added:f.added,size:f.blob.size,path:'L:'+f.id,thumb:f.tblob?'T:'+f.id:(f.type.startsWith('image')?'L:'+f.id:null),uploader:f.uploader||'Saya',device:f.device||perangkat(),_f:f})).sort((a,b)=>b.added-a.added);
+  }else{
+    for(let off=0;;off+=1000){const p=await(await api(`/rest/v1/media?select=*&order=added.desc,id.desc&limit=1000&offset=${off}`)).json();semua=semua.concat(p);if(p.length<1000)break}
+  }
+  return Promise.all(semua.map(async i=>({...i,name:await bukaTeks(i.name),uploader:await bukaTeks(i.uploader)})));
 }
 async function tautan(paths){
-  if(!SIAP){
-    for(const p of paths){if(!p||links[p])continue;const it=items.find(i=>i.id===p.slice(2));if(it)links[p]={url:URL.createObjectURL(p[0]==='T'?it._f.tblob:it._f.blob),exp:Infinity}}
-    return p=>links[p]&&links[p].url;
-  }
-  const perlu=[...new Set(paths)].filter(p=>p&&!(links[p]&&links[p].exp>Date.now()));
+  const perlu=[...new Set(paths)].filter(p=>p&&!links[p]);
   if(perlu.length){
-    const r=await(await api('/storage/v1/object/sign/'+C.bucket,jsonBody({expiresIn:3600,paths:perlu}))).json();
-    r.forEach((x,i)=>{if(x.signedURL)links[x.path||perlu[i]]={url:BASE+'/storage/v1'+x.signedURL,exp:Date.now()+3000000}});
+    let alamat={};
+    if(SIAP){
+      const r=await(await api('/storage/v1/object/sign/'+C.bucket,jsonBody({expiresIn:3600,paths:perlu}))).json();
+      r.forEach((x,i)=>{if(x.signedURL)alamat[x.path||perlu[i]]=BASE+'/storage/v1'+x.signedURL});
+    }
+    await Promise.all(perlu.map(async p=>{
+      try{
+        const it=items.find(i=>i.path===p||i.thumb===p);if(!it)return;
+        let b;
+        if(SIAP){const r=await fetch(alamat[p]);if(!r.ok)return;b=await r.blob()}else b=p[0]==='T'?it._f.tblob:it._f.blob;
+        links[p]=URL.createObjectURL(await bukaBlob(b,p===it.thumb&&p!==it.path?'image/jpeg':it.type));
+      }catch(e){}
+    }));
   }
-  return p=>links[p]&&links[p].url;
+  return p=>links[p];
 }
 async function kirim(path,blob,type,progres){
   const t=await token();
@@ -289,20 +317,20 @@ async function unggah(files,dateFor){
       const type=jenis({type:(f.blob||f).type||f.type||'',name:f.name});
       if(!type)throw new Error('bukan foto atau video');
       const blob=f.blob||f;
-      if(SIAP&&blob.size>MAKS)throw new Error('lebih dari 50 MB');
+      if(SIAP&&blob.size>MAKS-32)throw new Error('lebih dari 50 MB');
       const id=Date.now()+'-'+Math.random().toString(36).slice(2,8),ext=((f.name.match(/\.([a-z0-9]{1,5})$/i)||[])[1]||(type.startsWith('video')?'mp4':'jpg')).toLowerCase();
       const path='asli/'+id+'.'+ext;
       if(!SIAP){
-        const tblob=await kecil(blob,type),rec={id,name:f.name,type,blob,tblob,date:dateFor(f),added:Date.now(),uploader:S.nama,device:perangkat()};
+        const t0=await kecil(blob,type),rec={enc:1,id,name:await kunciTeks(f.name),type,blob:await kunciBlob(blob),tblob:t0&&await kunciBlob(t0),date:dateFor(f),added:Date.now(),uploader:await kunciTeks(S.nama),device:perangkat()};
         await simpanLokal(rec);items=await ambilDaftar();ok++;last=rec.date;berhasil.push(f);continue;
       }
-      await kirim(path,blob,type,lapor);
+      await kirim(path,await kunciBlob(blob),'application/octet-stream',lapor);
       let thumb=null;const t=await kecil(blob,type);
-      if(t){try{await kirim('kecil/'+id+'.jpg',t,'image/jpeg');thumb='kecil/'+id+'.jpg'}catch(e){}}
-      const row={id,name:f.name,type,date:dateFor(f),added:Date.now(),size:blob.size,path,thumb,uploader:S.nama,device:perangkat()};
+      if(t){try{await kirim('kecil/'+id+'.jpg',await kunciBlob(t),'application/octet-stream');thumb='kecil/'+id+'.jpg'}catch(e){}}
+      const row={id,name:await kunciTeks(f.name),type,date:dateFor(f),added:Date.now(),size:blob.size,path,thumb,uploader:await kunciTeks(S.nama),device:perangkat()};
       try{await api('/rest/v1/media',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)})}
       catch(e){await buang(path);if(thumb)await buang(thumb);throw e}
-      items.unshift(row);ok++;last=row.date;berhasil.push(f);
+      items.unshift({...row,name:f.name,uploader:S.nama});ok++;last=row.date;berhasil.push(f);
     }catch(e){gagal.push(f.name+' ('+e.message+')')}
   }
   sibuk=false;bar.style.display='none';
@@ -386,13 +414,14 @@ async function zip(){
 }
 async function openView(id){
   const it=items.find(i=>i.id===id);if(!it)return;
-  let url;try{url=(await tautan([it.path]))(it.path)}catch(e){}
+  toast('Membuka file…',60000);let url;try{url=(await tautan([it.path]))(it.path)}catch(e){}
   if(!url)return toast('File tidak dapat dibuka. Periksa koneksi internet.');
-  const v=$('#view'),unduh=SIAP?url+'&download='+encodeURIComponent(it.name):url;
+  $('#msg').style.display='none';
+  const v=$('#view'),unduh=url;
   v.innerHTML=(isVid(it)?`<video src="${esc(url)}" controls playsinline preload="auto"></video>`:`<img src="${esc(url)}" alt="">`)+
   `<div id="rusak" hidden>Format file ini tidak dapat diputar di perangkat ini. Silakan unduh, lalu buka dengan pemutar video.</div>
   <div class="ket">${esc(it.name)} • ${esc(it.date)}<br>Diunggah oleh ${esc(it.uploader)} (${esc(it.device)}), ${waktu(it.added)}</div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="btn te" href="${esc(unduh)}"${SIAP?'':` download="${esc(it.name)}"`}>⬇ Unduh</a><button class="btn or" data-del="${esc(id)}">Hapus</button><button class="btn" data-close="1">Tutup</button></div>`;
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><a class="btn te" href="${esc(unduh)}" download="${esc(it.name)}">⬇ Unduh</a><button class="btn or" data-del="${esc(id)}">Hapus</button><button class="btn" data-close="1">Tutup</button></div>`;
   v.querySelector('video,img').onerror=()=>$('#rusak').hidden=false;
   v.classList.add('on');
 }
@@ -422,11 +451,12 @@ document.addEventListener('change',e=>{if(e.target.id==='lihat')$('#sandi').type
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP)cek()});
 async function bukaArsip(){
   $('#login').classList.remove('on');render();scrollTo(0,0);
+  if(!SIAP)await amankan();
   try{items=await ambilDaftar()}catch(e){toast('Tidak dapat memuat arsip. Periksa koneksi internet.')}
   lama=SIAP?await bacaLama():[];render();
   clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},10000);
 }
-function keluar(){S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function keluar(){Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
@@ -434,6 +464,7 @@ $('#lform').onsubmit=async e=>{
   try{
     if(SIAP)S={...await auth('password',{email:C.email,password:$('#sandi').value}),nama};
     else{if(await sidik($('#sandi').value)!==SIDIK)throw{status:400};S={nama}}
+    KUNCI=await buatKunci($('#sandi').value);
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }
   catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':'Gagal masuk. Periksa koneksi internet.'}
@@ -445,8 +476,20 @@ function db(){return new Promise(res=>{try{const r=indexedDB.open('pdd-arsip',1)
 async function bacaLama(){const d=await db();if(!d)return[];return new Promise(res=>{try{const q=d.transaction('f').objectStore('f').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>res([])}catch(e){res([])}})}
 async function simpanLokal(o){const d=await db();if(!d)throw new Error('penyimpanan perangkat tidak tersedia');return new Promise((ok,no)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(o);t.oncomplete=ok;t.onerror=t.onabort=()=>no(new Error('penyimpanan perangkat penuh'))})}
 async function hapusLokal(id){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('f','readwrite');t.objectStore('f').delete(id);t.oncomplete=ok;t.onerror=no})}
+async function amankan(){
+  for(const f of await bacaLama()){
+    if(f.enc)continue;
+    try{
+      const blob=await kunciBlob(f.blob);
+      if((await bukaBlob(blob,f.type)).size!==f.blob.size)continue;
+      await simpanLokal({...f,enc:1,blob,tblob:f.tblob&&await kunciBlob(f.tblob),name:String(f.name).startsWith('enc:')?f.name:await kunciTeks(f.name),uploader:await kunciTeks(await bukaTeks(f.uploader||'Saya'))});
+    }catch(e){}
+  }
+}
 async function pindah(){
-  const ok=await unggah(lama,f=>f.date)||[],d=await db();
+  const asal=new Map();
+  for(const f of lama){try{asal.set({name:await bukaTeks(f.name),type:f.type,date:f.date,blob:await bukaBlob(f.blob,f.type)},f)}catch(e){}}
+  const ok=(await unggah([...asal.keys()],f=>f.date)||[]).map(x=>asal.get(x)),d=await db();
   if(d)ok.forEach(f=>d.transaction('f','readwrite').objectStore('f').delete(f.id));
   lama=lama.filter(f=>!ok.includes(f));render();
 }

@@ -46,3 +46,10 @@ File yang sudah terunggah sebelum tersambung bisa dipindahkan lewat tombol
 ### Batas paket gratis Supabase
 1 GB penyimpanan, 5 GB transfer per bulan, 50 MB per file. Proyek dijeda jika
 seminggu tidak dipakai. Unduh rekap tiap akhir bulan, lalu hapus file lama.
+
+## Keamanan data
+- Isi foto/video, gambar kecil, nama file, dan nama pengunggah dienkripsi (AES-256-GCM)
+  di perangkat sebelum disimpan. Tanggal, jenis, ukuran, dan jenis perangkat tidak dienkripsi.
+- Kuncinya dibuat dari kata sandi tim. **Jika kata sandi diganti atau lupa,
+  file lama tidak bisa dibuka.** Unduh semua rekap sebelum mengganti sandi.
+- File ZIP hasil unduhan tidak terenkripsi. Simpan di tempat aman.
