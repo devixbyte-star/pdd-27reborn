@@ -1,4 +1,4 @@
-# Panduan PDD Project - Dokumentasi 27
+# Panduan DOKU27 Reborn - Dokumentasi 27
 
 **Link arsip:** https://devixbyte-star.github.io/pdd-27reborn/
 **Link pasang aplikasi:** https://devixbyte-star.github.io/pdd-27reborn/pasang.html
@@ -40,7 +40,7 @@ Selama belum disambungkan, unggahan hanya tersimpan di perangkat masing-masing.
 7. **Deploy**, salin alamat **Web app** (berakhiran `/exec`).
 8. Isikan ke `drive` di `config.js`, lalu Commit.
 
-File tersimpan di Drive pada folder **PDD Project - Dokumentasi 27**, per bulan.
+File tersimpan di Drive pada folder **DOKU27 Reborn - Dokumentasi 27**, per bulan.
 Yang dihapus lewat aplikasi masuk ke Sampah Drive (bisa dipulihkan 30 hari).
 File yang ditaruh langsung ke Drive tidak muncul di aplikasi.
 

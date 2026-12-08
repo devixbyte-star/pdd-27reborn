@@ -1,8 +1,8 @@
 /**
- * PDD Project - penyimpanan Google Drive. Tempel di script.google.com (lihat PANDUAN.md).
+ * DOKU27 Reborn - penyimpanan Google Drive. Tempel di script.google.com (lihat PANDUAN.md).
  * Kata sandi TIDAK ditulis di sini: isi di Project Settings > Script properties > SANDI.
  */
-var FOLDER = 'PDD Project - Dokumentasi 27';
+var FOLDER = 'DOKU27 Reborn - Dokumentasi 27';
 var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var API = 'https://www.googleapis.com/drive/v3/files';
 var MAKS = 500 * 1024 * 1024;

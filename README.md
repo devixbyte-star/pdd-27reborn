@@ -1,6 +1,6 @@
-<p align="center"><img src="og.jpg" alt="PDD Project" width="600"></p>
+<p align="center"><img src="og.jpg" alt="DOKU27 Reborn" width="600"></p>
 
-# PDD Project - Dokumentasi 27
+# DOKU27 Reborn - Dokumentasi 27
 
 Arsip foto dan video per bulan.
 
