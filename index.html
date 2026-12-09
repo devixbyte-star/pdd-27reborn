@@ -290,7 +290,7 @@ function brankas(mode,aksi){return new Promise(res=>{try{const r=indexedDB.open(
 const ingat=()=>(simpan.set('pdd-keluar',null),brankas('readwrite',s=>s.put({S,KUNCI,online:SIAP},'sesi')));
 // tanda ditulis seketika, agar Keluar tetap berlaku walau aplikasi langsung ditutup
 const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('sesi')));
-async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||!x.KUNCI)return false;S=x.S;KUNCI=x.KUNCI;return true}
+async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;S=x.S;KUNCI=x.KUNCI;return true}
 
 /* ===== sambungan ke Google Drive (Apps Script) ===== */
 async function drive(aksi,data={}){
@@ -338,10 +338,15 @@ async function tautan(paths,progres){
         links[p]=URL.createObjectURL(await bukaBlob(p[0]==='T'?it._f.tblob:it._f.blob,p[0]==='T'?'image/jpeg':it.type))}catch(e){}
     }));
   }else{
-    const kecil=perlu.filter(p=>items.some(i=>i.thumb===p));
+    let simpanan=null;if(S.ingat){try{simpanan=await caches.open('pdd-kecil')}catch(e){}}
+    const kecil=[];
+    for(const p of perlu.filter(p=>items.some(i=>i.thumb===p))){
+      const ada=simpanan&&await simpanan.match('_kecil/'+p);
+      if(ada)links[p]=URL.createObjectURL(await ada.blob());else kecil.push(p);
+    }
     for(let n=0;n<kecil.length;n+=40){
       const g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar;
-      for(const id in g)links[id]=URL.createObjectURL(new Blob([dariB64(g[id])],{type:'image/jpeg'}));
+      for(const id in g){const b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[id]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+id,new Response(b)).catch(()=>{})}
     }
     for(const p of perlu){const it=items.find(i=>i.path===p);if(it)links[p]=URL.createObjectURL(await ambilDrive(it,progres))}
   }
@@ -481,10 +486,11 @@ const tutup=()=>{$('#view').classList.remove('on');$('#view').innerHTML=''};
 /* ===== pemberitahuan unggahan baru ===== */
 async function cek(){
   if(!S||sibuk)return;
+  terakhir=Date.now();
   let d;try{d=await ambilDaftar()}catch(e){return}
   const kenal=new Set(items.map(i=>i.id)),baru=d.filter(i=>!kenal.has(i.id));
   if(!baru.length&&d.length===items.length)return;
-  items=d;
+  items=d;catat();
   if(baru.length){
     const t=baru.length===1?`${baru[0].uploader} (${baru[0].device}) mengunggah ${isVid(baru[0])?'video':'foto'} baru`:`${baru.length} file baru diunggah`;
     toast('🔔 '+t,6000);
@@ -496,28 +502,33 @@ async function cek(){
 /* ===== masuk dan keluar ===== */
 function bukaLogin(){$('#login').classList.add('on');$('#nama').value=$('#nama').value||simpan.get('pdd-nama')||''}
 document.addEventListener('change',e=>{if(e.target.id==='lihat')$('#sandi').type=e.target.checked?'text':'password'});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP)cek()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP&&Date.now()-terakhir>60000)cek()});
 async function bukaArsip(){
   $('#login').classList.remove('on');render();scrollTo(0,0);
   if(!SIAP)await amankan();
-  try{items=await ambilDaftar()}catch(e){toast('Tidak dapat memuat arsip. Periksa koneksi internet.')}
+  if(SIAP&&S.ingat){const c=simpan.get('pdd-daftar');if(c&&c.length){items=c;render()}}
+  else toast('Memuat arsip…',60000);
+  try{items=await ambilDaftar();$('#msg').style.display='none';catat()}catch(e){toast('Tidak dapat memuat arsip. Periksa koneksi internet.')}
+  terakhir=Date.now();
   lama=SIAP?await bacaLama():[];render();
-  clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},30000);
+  clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)cek()},120000);
 }
-function keluar(){lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+const catat=()=>{if(SIAP&&S&&S.ingat)simpan.set('pdd-daftar',items)};
+let terakhir=0;
+function keluar(){simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
-  $('#lbtn').disabled=true;$('#lerr').textContent='';
+  $('#lbtn').disabled=true;$('#lbtn').textContent='Memeriksa sandi…';$('#lerr').textContent='';
   try{
     if(SIAP){S=null;S={token:(await drive('masuk',{sandi:$('#sandi').value})).token,nama}}
     else throw{status:0}
-    KUNCI=await buatKunci($('#sandi').value);
+    KUNCI=(!SIAP||(await bacaLama()).length)?await buatKunci($('#sandi').value):null;
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }
   catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Gagal masuk. Periksa koneksi internet.'}
-  $('#lbtn').disabled=false;
+  $('#lbtn').disabled=false;$('#lbtn').textContent='Buka Arsip';
 };
 
 /* file lama dari versi sebelumnya (tersimpan di perangkat) */
