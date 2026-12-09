@@ -315,10 +315,20 @@ async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await
 
 /* ===== sambungan ke Google Drive (Apps Script) ===== */
 async function drive(aksi,data={}){
-  let j;
-  // text/plain agar tidak memicu preflight CORS, yang tidak didukung Apps Script
-  try{j=await(await fetch(C.drive,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,token:S&&S.token,...data})})).json()}
-  catch(e){throw new Error('koneksi ke Drive gagal')}
+  let j,err;
+  const ulang=['masuk','daftar','notaDaftar','ambilKecil','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
+  for(let n=1;n<=ulang;n++){
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),aksi==='masuk'||aksi==='daftar'?40000:90000);
+    try{
+      // text/plain agar tidak memicu preflight CORS, yang tidak didukung Apps Script
+      j=await(await fetch(C.drive,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,token:S&&S.token,...data}),signal:ac.signal})).json();
+      clearTimeout(tm);err=null;break;
+    }catch(e){
+      clearTimeout(tm);err=e;
+      if(n<ulang){const l=$('#lerr');if(aksi==='masuk'&&l)l.textContent=`Koneksi lambat, mencoba lagi (${n+1}/${ulang})…`;await new Promise(r=>setTimeout(r,2000*n))}
+    }
+  }
+  if(err)throw new Error('koneksi ke Drive gagal');
   if(!j.ok){if(j.kode===401)keluar();const e=new Error(j.pesan||'Drive menolak');e.status=j.kode;throw e}
   return j;
 }
@@ -549,7 +559,7 @@ $('#lform').onsubmit=async e=>{
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }
-  catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Gagal masuk. Periksa koneksi internet.'}
+  catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Koneksi terlalu lambat atau terputus. Coba lagi, atau pindah ke jaringan yang lebih lancar (misalnya data seluler).'}
   $('#lbtn').disabled=false;$('#lbtn').textContent='Buka Arsip';
 };
 
