@@ -57,6 +57,16 @@ File yang sudah terunggah sebelum tersambung bisa dipindahkan lewat tombol
 Google Drive gratis 15 GB (berbagi dengan Gmail dan Google Foto). Maksimal 500 MB per file.
 Video besar butuh waktu untuk diunggah dan dibuka; biarkan aplikasi tetap terbuka.
 
+## Nota penjualan
+Tombol **Nota Penjualan** di beranda untuk mencatat penjualan jasa atau hasil kemandirian:
+nama pelanggan, rincian barang/jasa (jumlah x harga), total otomatis, status lunas, dan catatan.
+Nota bisa dicetak atau disimpan sebagai PDF, disalin sebagai teks, diubah, dan dihapus.
+Data tersimpan di berkas `nota.json` pada folder arsip di Google Drive. Berkas ini tidak dienkripsi.
+
+**Memperbarui skrip Google (wajib sekali setelah fitur nota ditambahkan):**
+1. Salin kode terbaru dari `google-drive.gs`, tempel menggantikan semua kode lama di Apps Script, lalu simpan.
+2. Deploy > Kelola deployment > ikon pensil > Versi: **Versi baru** > Deploy. Alamat tidak berubah.
+
 ## Keamanan data
 - **Di Google Drive file tidak dienkripsi oleh aplikasi**, agar bisa dilihat langsung di Drive.
   Keamanannya mengikuti akun Google pemilik: aktifkan verifikasi 2 langkah dan jangan bagikan foldernya.

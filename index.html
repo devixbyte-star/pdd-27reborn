@@ -192,6 +192,27 @@ html{background:#4553b5}
 .tag mark{background:#fff27a;color:#1a1446}
 .tape{background:#1a1446;color:#fff27a;border-color:#ff9ac1}
 .t1{font-size:clamp(2.2rem,11.5vw,4rem)}
+/* nota */
+.nform{display:flex;flex-direction:column;gap:10px}
+.nform label{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.nform input,.nform select,.nform textarea{font:inherit;padding:10px;border:3px solid #221d52;border-radius:10px;background:#fff;color:#221d52;min-width:0;width:100%;box-sizing:border-box}
+.irow{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr) 44px;gap:6px;align-items:center;border-top:2px dashed #8aa0f5;padding-top:8px}
+.irow .in-n{grid-column:1/-1}.irow .sub{grid-column:1/-1;font-weight:800;text-align:right;min-height:1em}
+.totalbar{display:flex;justify-content:space-between;align-items:center;background:#1a1446;color:#fff27a;border-radius:12px;padding:12px 14px;font-weight:800}
+.totalbar b{font-family:"Archivo Black",sans-serif;font-size:1.4rem}
+.big2 div{background:linear-gradient(145deg,#fff27a,#a8fff2)}.big2 b{font-size:1.1rem}
+.nrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;margin:8px 0;padding:10px;border:2px solid #221d52;border-radius:14px;background:linear-gradient(145deg,#f3dcff,#d9dcff 55%,#cdf6fa);color:#221d52}
+.nrow .isi small,.nrow .hrg small{display:block;font-weight:600}.nrow .hrg{text-align:right;font-weight:800}
+.lns{color:#0a7a45}.bl{color:#c2330b}
+.struk{max-width:360px;margin:16px auto;background:#fffef7;color:#1a1446;border:2px dashed #221d52;border-radius:6px;padding:18px 16px;font-family:"Courier New",monospace;box-shadow:6px 6px 0 #221d52}
+.struk h3{margin:0;text-align:center;font-size:1.2rem;letter-spacing:.08em}.struk hr{border:0;border-top:2px dashed #1a1446;margin:10px 0}
+.struk .ctr{text-align:center}.struk .kecil{font-size:.8rem}.struk .kv{display:flex;justify-content:space-between;gap:10px}
+.struk .it{margin:6px 0;overflow-wrap:anywhere}.struk .big{font-size:1.2rem;font-weight:800}.struk .cat{overflow-wrap:anywhere}
+@media print{
+  *{animation:none!important}html,body{background:#fff!important}
+  body *{visibility:hidden}.struk,.struk *{visibility:visible}
+  .struk{position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;box-shadow:none;border:0}
+}
 </style>
 </head>
 <body>
@@ -412,6 +433,7 @@ function aktivitas(){
 }
 function render(){
   const app=$('#app');if(!S){app.innerHTML='';return}
+  if(tampil==='nota'){tick();return}
   const now=new Date(),today=ymd(now);
   if(month===null){
     const Y=items.filter(i=>i.date.startsWith(year+'-')),vy=Y.filter(isVid).length;
@@ -419,7 +441,7 @@ function render(){
     <div class="aku">Masuk sebagai <b>${esc(S.nama)}</b> • ${perangkat()}</div>
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
     ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
@@ -496,7 +518,7 @@ async function cek(){
     toast('🔔 '+t,6000);
     if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification('DOKU27 Reborn',{body:t,icon:'icons/v2-192.png'})).catch(()=>{});
   }
-  if(!$('#upz')?.innerHTML)render();
+  if(tampil!=='nota'&&!$('#upz')?.innerHTML)render();
 }
 
 /* ===== masuk dan keluar ===== */
@@ -515,7 +537,7 @@ async function bukaArsip(){
 }
 const catat=()=>{if(SIAP&&S&&S.ingat)simpan.set('pdd-daftar',items)};
 let terakhir=0;
-function keluar(){simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function keluar(){tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
@@ -554,6 +576,92 @@ async function pindah(){
   lama=lama.filter(f=>!ok.includes(f));render();
 }
 
+/* ===== nota penjualan ===== */
+let tampil='arsip',notas=null,nf=null,nd=null,notaBulan=ymd(new Date()).slice(0,7),notaErr='';
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const KAT={jasa:'Penjualan Jasa',kemandirian:'Hasil Kemandirian'};
+const geserBulan=(k,d)=>{const t=new Date(+k.slice(0,4),+k.slice(5,7)-1+d,1);return t.getFullYear()+'-'+p2(t.getMonth()+1)};
+const hitung=it=>it.reduce((a,i)=>a+(+i.qty||0)*(+i.harga||0),0);
+const noNota=n=>'No. '+String(n.no).padStart(4,'0');
+const tglPanjang=d=>{const t=new Date(d+'T00:00:00');return HARI[t.getDay()]+', '+t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()};
+async function bukaNota(){
+  tampil='nota';nd=null;nf=null;notaErr='';scrollTo(0,0);
+  if(notas===null){$('#app').innerHTML='<div class="panel">Memuat nota…</div>';
+    try{notas=(await drive('notaDaftar')).nota}catch(e){notas=null;notaErr=/tidak dikenal/i.test(e.message)?'upd':'Tidak dapat memuat nota. Periksa koneksi internet.'}}
+  renderNota();
+}
+function renderNota(){
+  const app=$('#app'),atas=`<div class="top"><button class="btn" data-nback="1">← Kembali</button><span class="mini" id="hdr"></span></div>`;
+  if(notaErr==='upd'){app.innerHTML=atas+`<div class="panel"><b>Skrip Google perlu diperbarui</b><ol><li>Salin kode terbaru dari <a href="https://github.com/devixbyte-star/pdd-27reborn/blob/main/google-drive.gs" target="_blank" rel="noopener">google-drive.gs</a>, tempel menggantikan kode lama di Apps Script, lalu simpan.</li><li>Deploy → Kelola deployment → ✏️ → Versi: Versi baru → Deploy.</li><li>Buka aplikasi lagi.</li></ol></div>`;notaErr='';notas=null;tick();return}
+  if(notaErr){app.innerHTML=atas+`<div class="panel">${esc(notaErr)}</div>`;notaErr='';notas=null;tick();return}
+  if(nf){
+    app.innerHTML=atas+`<h2 style="margin:14px 0"><span class="blk b2">${nf.id?'Ubah Nota':'Nota Baru'}</span></h2>
+    <div class="panel nform">
+      <label>Nama Pelanggan<input id="n-p" type="text" maxlength="80" value="${esc(nf.pelanggan)}" placeholder="Contoh: Bu Sari"></label>
+      <label>Tanggal<input id="n-t" type="date" value="${esc(nf.tanggal)}"></label>
+      <label>Jenis<select id="n-k"><option value="jasa"${nf.kategori==='jasa'?' selected':''}>Penjualan Jasa</option><option value="kemandirian"${nf.kategori==='kemandirian'?' selected':''}>Hasil Kemandirian</option></select></label>
+      <b>Rincian</b>
+      ${nf.items.map((i,x)=>`<div class="irow"><input class="in-n" type="text" maxlength="100" placeholder="Nama barang atau jasa" value="${esc(i.nama)}"><input class="in-q" type="number" min="1" inputmode="numeric" value="${esc(i.qty)}" aria-label="Jumlah"><input class="in-h" type="number" min="0" inputmode="numeric" placeholder="Harga satuan" value="${esc(i.harga)}" aria-label="Harga satuan"><button type="button" class="add" data-ndelrow="${x}" aria-label="Hapus baris">✕</button><span class="sub" data-sub="${x}"></span></div>`).join('')}
+      <button type="button" class="btn" data-nrow="1">＋ Tambah Baris</button>
+      <div class="totalbar">TOTAL <b id="n-total">Rp 0</b></div>
+      <label>Pembayaran<select id="n-b"><option value="lunas"${nf.bayar==='lunas'?' selected':''}>Lunas</option><option value="belum"${nf.bayar==='belum'?' selected':''}>Belum Lunas</option></select></label>
+      <label>Catatan<textarea id="n-c" rows="2" maxlength="300">${esc(nf.catatan)}</textarea></label>
+      <div id="n-err" role="alert" style="color:#b42b05;font-weight:700"></div>
+      <button class="btn pu" data-nsimpan="1">Simpan Nota</button>
+    </div>`;hitungForm();tick();return}
+  const n=nd!==null&&notas.find(x=>x.id===nd);
+  if(n){
+    app.innerHTML=atas+`<div class="struk" id="struk"><h3>DOKU27 REBORN</h3><div class="ctr">${esc(KAT[n.kategori])}</div><hr>
+      <div class="kv"><span>${noNota(n)}</span><span>${esc(tglPanjang(n.tanggal))}</span></div>
+      <div class="kv"><span>Pelanggan</span><b>${esc(n.pelanggan||'Umum')}</b></div><hr>
+      ${n.items.map(i=>`<div class="it"><div>${esc(i.nama)}</div><div class="kv"><span>${i.qty} × ${rp(i.harga)}</span><span>${rp(i.qty*i.harga)}</span></div></div>`).join('')}<hr>
+      <div class="kv big"><span>TOTAL</span><b>${rp(n.total)}</b></div>
+      <div class="kv"><span>Status</span><b class="${n.bayar==='lunas'?'lns':'bl'}">${n.bayar==='lunas'?'LUNAS':'BELUM LUNAS'}</b></div>
+      ${n.catatan?`<hr><div class="cat">${esc(n.catatan)}</div>`:''}<hr><div class="ctr kecil">Dicatat oleh ${esc(n.oleh||'-')}<br>Terima kasih</div></div>
+    <div class="bar noprint"><button class="btn pu" data-ncetak="1">🖨️ Cetak / Simpan PDF</button><button class="btn te" data-nsalin="${esc(n.id)}">📋 Salin Teks</button><button class="btn" data-nubah="${esc(n.id)}">✏️ Ubah</button><button class="btn or" data-nhapus="${esc(n.id)}">Hapus</button></div>`;tick();return}
+  const L=notas.filter(x=>x.tanggal.startsWith(notaBulan)).sort((a,b)=>b.tanggal.localeCompare(a.tanggal)||b.no-a.no);
+  const lunas=L.filter(x=>x.bayar==='lunas').reduce((a,x)=>a+x.total,0),belum=L.filter(x=>x.bayar!=='lunas').reduce((a,x)=>a+x.total,0);
+  const jasa=L.filter(x=>x.kategori==='jasa').reduce((a,x)=>a+x.total,0),mandiri=L.filter(x=>x.kategori==='kemandirian').reduce((a,x)=>a+x.total,0);
+  app.innerHTML=atas+`<h2 style="margin:14px 0 0"><span class="blk b2">Nota Penjualan</span></h2>
+    <div class="yr"><button data-nbln="-1" aria-label="Bulan sebelumnya">‹</button><b class="blk b3" style="font-size:1.1rem">${BLN[+notaBulan.slice(5)-1]} ${notaBulan.slice(0,4)}</b><button data-nbln="1" aria-label="Bulan berikutnya">›</button></div>
+    <div class="stats big2"><div><b>${rp(lunas)}</b>Sudah Diterima</div><div><b>${rp(belum)}</b>Belum Lunas</div></div>
+    <div class="stats"><div><b>${L.length}</b>Nota</div><div><b>${rp(jasa)}</b>Jasa</div><div><b>${rp(mandiri)}</b>Kemandirian</div></div>
+    <div class="bar"><button class="btn" data-nbaru="1">＋ Buat Nota Baru</button></div>
+    ${L.length?L.map(x=>`<button class="nrow" data-nbuka="${esc(x.id)}"><span class="dno">${x.tanggal.slice(8)}</span><span class="isi"><b>${esc(x.pelanggan||'Umum')}</b><small>${noNota(x)} • ${esc(KAT[x.kategori])}</small></span><span class="hrg">${rp(x.total)}<small class="${x.bayar==='lunas'?'lns':'bl'}">${x.bayar==='lunas'?'Lunas':'Belum Lunas'}</small></span></button>`).join(''):'<div class="empty">Belum ada nota di bulan ini.</div>'}`;
+  tick();
+}
+function bacaForm(){
+  nf.pelanggan=$('#n-p').value;nf.tanggal=$('#n-t').value;nf.kategori=$('#n-k').value;nf.bayar=$('#n-b').value;nf.catatan=$('#n-c').value;
+  nf.items=[...document.querySelectorAll('.irow')].map(r=>({nama:r.querySelector('.in-n').value,qty:r.querySelector('.in-q').value,harga:r.querySelector('.in-h').value}));
+}
+function hitungForm(){
+  let tot=0;
+  document.querySelectorAll('.irow').forEach((r,x)=>{const v=(+r.querySelector('.in-q').value||0)*(+r.querySelector('.in-h').value||0);tot+=v;r.querySelector('.sub').textContent=v?'= '+rp(v):''});
+  const el=$('#n-total');if(el)el.textContent=rp(tot);
+}
+document.addEventListener('input',e=>{if(e.target.closest('.irow'))hitungForm()});
+async function simpanNota(btn){
+  bacaForm();const err=$('#n-err');
+  const items=nf.items.map(i=>({nama:i.nama.trim(),qty:+i.qty||0,harga:+i.harga||0})).filter(i=>i.nama);
+  if(!nf.tanggal)return err.textContent='Tanggal wajib diisi.';
+  if(!items.length)return err.textContent='Isi minimal satu barang atau jasa.';
+  if(items.some(i=>i.qty<=0))return err.textContent='Jumlah harus lebih dari 0.';
+  btn.disabled=true;btn.textContent='Menyimpan…';
+  try{
+    const r=(await drive('notaSimpan',{oleh:S.nama,nota:{id:nf.id,tanggal:nf.tanggal,pelanggan:nf.pelanggan.trim(),kategori:nf.kategori,items,bayar:nf.bayar,catatan:nf.catatan.trim()}})).nota;
+    const x=notas.findIndex(n=>n.id===r.id);if(x>=0)notas[x]=r;else notas.push(r);
+    notaBulan=r.tanggal.slice(0,7);nf=null;nd=r.id;renderNota();scrollTo(0,0);toast('Nota tersimpan');
+  }catch(e){btn.disabled=false;btn.textContent='Simpan Nota';err.textContent=/tidak dikenal/i.test(e.message)?'Skrip Google perlu diperbarui (lihat panduan).':'Gagal menyimpan: '+e.message}
+}
+async function hapusNota(id){
+  try{await drive('notaHapus',{id});notas=notas.filter(n=>n.id!==id);nd=null;renderNota();toast('Nota dihapus')}catch(e){toast('Gagal menghapus nota')}
+}
+function salinNota(id){
+  const n=notas.find(x=>x.id===id);if(!n)return;
+  const t=['DOKU27 REBORN',KAT[n.kategori],noNota(n)+' | '+tglPanjang(n.tanggal),'Pelanggan: '+(n.pelanggan||'Umum'),'',...n.items.map(i=>`${i.nama}\n  ${i.qty} x ${rp(i.harga)} = ${rp(i.qty*i.harga)}`),'','TOTAL: '+rp(n.total),'Status: '+(n.bayar==='lunas'?'LUNAS':'BELUM LUNAS')].concat(n.catatan?['','Catatan: '+n.catatan]:[]).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Teks nota disalin'),()=>toast('Tidak dapat menyalin'));
+}
+
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(t.id==='enter'){if(S||await pulihkan())bukaArsip();else bukaLogin();$('#splash').classList.add('off');return}
@@ -567,6 +675,18 @@ document.addEventListener('click',async e=>{
   else if(d.v)openView(d.v);
   else if(d.close)tutup();
   else if(d.keluar)keluar();
+  else if(d.nota)bukaNota();
+  else if(d.nback){if(nf){if(nf.id)nd=nf.id;nf=null;renderNota()}else if(nd!==null){nd=null;renderNota()}else{tampil='arsip';render();scrollTo(0,0)}}
+  else if(d.nbaru){nf={tanggal:ymd(new Date()),pelanggan:'',kategori:'jasa',items:[{nama:'',qty:1,harga:''}],bayar:'lunas',catatan:'',_dari:'list'};renderNota();scrollTo(0,0)}
+  else if(d.nbuka){nd=d.nbuka;renderNota();scrollTo(0,0)}
+  else if(d.nubah){nf=JSON.parse(JSON.stringify(notas.find(x=>x.id===d.nubah)));nf._dari='detail';nd=null;renderNota();scrollTo(0,0)}
+  else if(d.nbln){notaBulan=geserBulan(notaBulan,+d.nbln);renderNota()}
+  else if(d.nrow){bacaForm();nf.items.push({nama:'',qty:1,harga:''});renderNota()}
+  else if(d.ndelrow){bacaForm();nf.items.splice(+d.ndelrow,1);if(!nf.items.length)nf.items.push({nama:'',qty:1,harga:''});renderNota()}
+  else if(d.nsimpan)simpanNota(t);
+  else if(d.nhapus){if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin? Tekan lagi';return}hapusNota(d.nhapus)}
+  else if(d.ncetak)window.print();
+  else if(d.nsalin)salinNota(d.nsalin);
   else if(d.pindah)pindah();
   else if(d.notif){await Notification.requestPermission();render()}
   else if(d.del){

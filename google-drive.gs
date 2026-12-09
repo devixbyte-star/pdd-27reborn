@@ -21,7 +21,8 @@ function doPost(e) {
     if (q.aksi === 'masuk') return balas_(masuk_(q.sandi));
     if (!sah_(q.token)) return balas_({ ok: false, kode: 401, pesan: 'Sesi berakhir' });
     var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
-                 ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_ }[q.aksi];
+                 ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_,
+                 notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_ }[q.aksi];
     if (!aksi) throw new Error('Perintah tidak dikenal');
     var h = aksi(q); h.ok = true;
     return balas_(h);
@@ -165,4 +166,53 @@ function hapus_(q) {
   DriveApp.getFileById(q.id).setTrashed(true); // masuk Sampah, bisa dipulihkan 30 hari
   if (f.appProperties.kecil) { try { DriveApp.getFileById(f.appProperties.kecil).setTrashed(true); } catch (x) {} }
   return {};
+}
+
+/* ---------- nota penjualan: satu berkas nota.json di folder arsip ---------- */
+function notaBerkas_() {
+  var id = props_().getProperty('NOTA_ID');
+  if (id) { try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  var baru = akar_().createFile('nota.json', '[]', 'application/json');
+  props_().setProperty('NOTA_ID', baru.getId());
+  return baru;
+}
+function notaBaca_(f) { try { return JSON.parse(f.getBlob().getDataAsString()) || []; } catch (x) { return []; } }
+function angka_(v, maks) { v = Number(v); return isFinite(v) && v >= 0 ? Math.min(v, maks) : 0; }
+function notaDaftar_() {
+  return { nota: notaBaca_(notaBerkas_()) };
+}
+function notaSimpan_(q) {
+  var n = q.nota || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(n.tanggal)) throw new Error('Tanggal tidak sah');
+  var items = (Array.isArray(n.items) ? n.items : []).slice(0, 50).map(function (i) {
+    return { nama: String(i.nama || '').slice(0, 100), qty: angka_(i.qty, 100000), harga: angka_(i.harga, 100000000000) };
+  }).filter(function (i) { return i.nama && i.qty > 0; });
+  if (!items.length) throw new Error('Isi minimal satu barang atau jasa');
+  var total = 0; items.forEach(function (i) { total += i.qty * i.harga; });
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var f = notaBerkas_(), daftar = notaBaca_(f), ada = null, maks = 0;
+    daftar.forEach(function (x) { if (x.no > maks) maks = x.no; if (x.id === n.id) ada = x; });
+    var bersih = {
+      id: ada ? ada.id : Utilities.getUuid(), no: ada ? ada.no : maks + 1,
+      tanggal: n.tanggal, pelanggan: String(n.pelanggan || '').slice(0, 80),
+      kategori: n.kategori === 'kemandirian' ? 'kemandirian' : 'jasa',
+      items: items, total: total, bayar: n.bayar === 'belum' ? 'belum' : 'lunas',
+      catatan: String(n.catatan || '').slice(0, 300),
+      oleh: ada ? ada.oleh : String(q.oleh || '').slice(0, 30), dibuat: ada ? ada.dibuat : Date.now()
+    };
+    if (ada) daftar[daftar.indexOf(ada)] = bersih; else daftar.push(bersih);
+    f.setContent(JSON.stringify(daftar));
+    return { nota: bersih };
+  } finally { kunci.releaseLock(); }
+}
+function notaHapus_(q) {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var f = notaBerkas_(), daftar = notaBaca_(f);
+    f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
+    return {};
+  } finally { kunci.releaseLock(); }
 }
