@@ -78,6 +78,6 @@ Data tersimpan di berkas `nota.json` pada folder arsip di Google Drive. Berkas i
   Jangan dicentang di HP pinjaman atau komputer umum. Tekan **Keluar** untuk menghapusnya.
 
 ## Nama samaran
-Untuk masuk, pengguna memilih salah satu nama samaran: Wagimin, Agus, Edy, atau Nugroho.
-Daftar ini ada di `config.js` (`namaSamaran`) dan bisa diubah. Pembatasan ini hanya di tampilan aplikasi,
-bukan pengaman: orang yang tahu cara kerjanya masih bisa mengakses selama sandi dinonaktifkan.
+Untuk masuk, pengguna mengetik nama samarannya di kolom yang tersembunyi (seperti sandi).
+Yang tersimpan di `config.js` hanya sidik jarinya (`kunciNama`), bukan namanya. Untuk menambah atau
+mengganti nama, minta dibuatkan sidik jari baru. Ini pembatas ringan di tampilan aplikasi, bukan pengaman penuh.

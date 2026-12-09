@@ -5,8 +5,8 @@ window.PDD = {
   // SANDI DINONAKTIFKAN SEMENTARA: selama baris ini ada, siapa pun yang membuka link bisa masuk dengan nama saja.
   // Untuk mengaktifkan sandi lagi, hapus baris ini (dan ganti SANDI di Script properties).
   sandiOtomatis: "dokumentasi27rwa",
-  // Nama samaran yang boleh dipakai untuk masuk
-  namaSamaran: ["Wagimin", "Agus", "Edy", "Nugroho"],
+  // Sidik jari nama samaran yang boleh masuk (bukan nama aslinya). Minta saya untuk menambah atau mengganti.
+  kunciNama: ["33ca8b8bbee40d28497dbc0dd6df186038e32b6ae8de58a5ac1fef51cbd604f8", "939aef91cc16e40f17f33f349b466d0cf69f527bc0a9ab14da8f04bf0bd8043d", "eff4f0897d6b078867b4efcac9b591214fa8149d561c70676688d62019d3df7a", "a5a598b451454fd3191a595afcabaee07a134824a272a70e65c9b5ee5bf9ff4f"],
   // Folder Drive untuk tombol "Buka Google Drive" (hanya pemilik yang bisa membukanya)
   folder: "https://drive.google.com/drive/folders/1MVvN5jJfslI5N3dxClfXue5SeDzfpAQy",
   // Nama file APK di folder ini, atau tautan unduhan lengkap (https://...)

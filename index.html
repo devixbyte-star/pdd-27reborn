@@ -236,10 +236,10 @@ html{background:#4553b5}
 <section id="login">
   <form id="lform">
     <span class="blk b2" style="font-size:1.3rem">Dokumentasi 27</span>
-    <p>Masukkan nama dan kata sandi untuk membuka arsip.</p>
-    <label for="nama">Nama Samaran</label><select id="nama" required></select>
+    <p>Masukkan nama samaran Anda untuk membuka arsip.</p>
+    <label for="nama">Nama Samaran</label><input id="nama" type="password" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" required>
     <label for="sandi">Kata Sandi</label><input id="sandi" type="password" autocomplete="current-password" required>
-    <label class="cek"><input type="checkbox" id="lihat"> Tampilkan kata sandi</label>
+    <label class="cek"><input type="checkbox" id="lihat"> Tampilkan yang diketik</label>
     <label class="cek"><input type="checkbox" id="ingat" checked> Ingat saya di perangkat ini</label>
     <div id="lerr" role="alert"></div>
     <button class="btn pu" id="lbtn" type="submit">Buka Arsip</button>
@@ -276,8 +276,11 @@ const MAKS=500*1024*1024,POTONG=5*1024*1024; // potongan harus kelipatan 256 KB
 const p2=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const NAMA=(C.namaSamaran&&C.namaSamaran.length?C.namaSamaran:['Wagimin','Agus','Edy','Nugroho']).map(n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase());
-const namaSah=n=>NAMA.includes(n);
+const GARAM='doku27',HASH_NAMA=C.kunciNama||[];
+const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+// nama samaran diperlakukan seperti sandi: hanya sidik jarinya yang disimpan di config.js
+const cekNama=async t=>HASH_NAMA.includes(hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(GARAM+'|'+String(t||'').trim().toLowerCase()))));
+const rapi=t=>{t=t.trim();return t.charAt(0).toUpperCase()+t.slice(1).toLowerCase()};
 const simpan={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let items=[],lama=[],S=null,year=new Date().getFullYear(),month=null,sibuk=false,poll=null,links={};
 
@@ -313,7 +316,7 @@ function brankas(mode,aksi){return new Promise(res=>{try{const r=indexedDB.open(
 const ingat=()=>(simpan.set('pdd-keluar',null),brankas('readwrite',s=>s.put({S,KUNCI,online:SIAP},'sesi')));
 // tanda ditulis seketika, agar Keluar tetap berlaku walau aplikasi langsung ditutup
 const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('sesi')));
-async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;if(!namaSah(x.S&&x.S.nama))return false; // nama lama yang tidak ada dalam daftar harus memilih ulang
+async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;if(!await cekNama(x.S&&x.S.nama))return false;
   S=x.S;KUNCI=x.KUNCI;return true}
 
 /* ===== sambungan ke Google Drive (Apps Script) ===== */
@@ -541,8 +544,8 @@ async function cek(){
 }
 
 /* ===== masuk dan keluar ===== */
-function bukaLogin(){$('#login').classList.add('on');const pil=$('#nama'),ingat=simpan.get('pdd-nama');pil.innerHTML='<option value="">Pilih nama samaran…</option>'+NAMA.map(n=>`<option${n===ingat?' selected':''}>${esc(n)}</option>`).join('');if(C.sandiOtomatis){['#sandi','label[for=sandi]','#lihat'].forEach(q=>{const e=$(q);(e.closest('label')||e).style.display='none'});$('#sandi').required=false;$('#lform>p').textContent='Pilih nama samaran Anda untuk membuka arsip.'}}
-document.addEventListener('change',e=>{if(e.target.id==='lihat')$('#sandi').type=e.target.checked?'text':'password'});
+function bukaLogin(){$('#login').classList.add('on');$('#nama').value='';if(C.sandiOtomatis){['#sandi','label[for=sandi]'].forEach(q=>$(q).style.display='none');$('#sandi').required=false}}
+document.addEventListener('change',e=>{if(e.target.id==='lihat'){const t=e.target.checked?'text':'password';$('#sandi').type=t;$('#nama').type=t}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP&&Date.now()-terakhir>60000)cek()});
 async function bukaArsip(){
   $('#login').classList.remove('on');render();scrollTo(0,0);
@@ -559,7 +562,8 @@ let terakhir=0;
 function keluar(){tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
-  const nama=$('#nama').value.trim();if(!namaSah(nama))return $('#lerr').textContent='Pilih salah satu nama samaran: '+NAMA.join(', ')+'.';
+  if(!await cekNama($('#nama').value))return $('#lerr').textContent='Nama samaran salah.';
+  const nama=rapi($('#nama').value);
   $('#lbtn').disabled=true;$('#lbtn').textContent='Membuka…';$('#lerr').textContent='';
   try{
     if(SIAP&&C.sandiOtomatis)S={nama,token:null}; // sandi dinonaktifkan: langsung buka, token diambil di belakang layar
@@ -567,7 +571,7 @@ $('#lform').onsubmit=async e=>{
     else throw{status:0}
     KUNCI=(!SIAP||(await bacaLama()).length)?await buatKunci($('#sandi').value||C.sandiOtomatis||''):null;
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
-    simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
+    $('#nama').value='';$('#sandi').value='';bukaArsip();
   }
   catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Koneksi terlalu lambat atau terputus. Coba lagi, atau pindah ke jaringan yang lebih lancar (misalnya data seluler).'}
   $('#lbtn').disabled=false;$('#lbtn').textContent='Buka Arsip';
