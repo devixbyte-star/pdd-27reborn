@@ -314,7 +314,13 @@ const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('s
 async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;S=x.S;KUNCI=x.KUNCI;return true}
 
 /* ===== sambungan ke Google Drive (Apps Script) ===== */
+let tokenP=null;
+function pastikanToken(){
+  if(!tokenP)tokenP=drive('masuk',{sandi:C.sandiOtomatis}).then(j=>{S.token=j.token;if(S.ingat)ingat()}).finally(()=>{tokenP=null});
+  return tokenP;
+}
 async function drive(aksi,data={}){
+  if(aksi!=='masuk'&&C.sandiOtomatis&&S&&!S.token)await pastikanToken();
   let j,err;
   const ulang=['masuk','daftar','notaDaftar','ambilKecil','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
   for(let n=1;n<=ulang;n++){
@@ -532,7 +538,7 @@ async function cek(){
 }
 
 /* ===== masuk dan keluar ===== */
-function bukaLogin(){$('#login').classList.add('on');$('#nama').value=$('#nama').value||simpan.get('pdd-nama')||''}
+function bukaLogin(){$('#login').classList.add('on');if(C.sandiOtomatis){['#sandi','label[for=sandi]','#lihat'].forEach(q=>{const e=$(q);(e.closest('label')||e).style.display='none'});$('#sandi').required=false;$('#lform>p').textContent='Masukkan nama Anda untuk membuka arsip.'}$('#nama').value=$('#nama').value||simpan.get('pdd-nama')||''}
 document.addEventListener('change',e=>{if(e.target.id==='lihat')$('#sandi').type=e.target.checked?'text':'password'});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP&&Date.now()-terakhir>60000)cek()});
 async function bukaArsip(){
@@ -551,11 +557,12 @@ function keluar(){tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daft
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   const nama=$('#nama').value.trim();if(!nama)return $('#lerr').textContent='Nama wajib diisi.';
-  $('#lbtn').disabled=true;$('#lbtn').textContent='Memeriksa sandi…';$('#lerr').textContent='';
+  $('#lbtn').disabled=true;$('#lbtn').textContent='Membuka…';$('#lerr').textContent='';
   try{
-    if(SIAP){S=null;S={token:(await drive('masuk',{sandi:$('#sandi').value})).token,nama}}
+    if(SIAP&&C.sandiOtomatis)S={nama,token:null}; // sandi dinonaktifkan: langsung buka, token diambil di belakang layar
+    else if(SIAP){S=null;S={token:(await drive('masuk',{sandi:$('#sandi').value})).token,nama}}
     else throw{status:0}
-    KUNCI=(!SIAP||(await bacaLama()).length)?await buatKunci($('#sandi').value):null;
+    KUNCI=(!SIAP||(await bacaLama()).length)?await buatKunci($('#sandi').value||C.sandiOtomatis||''):null;
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     simpan.set('pdd-nama',nama);$('#sandi').value='';bukaArsip();
   }

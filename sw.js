@@ -1,5 +1,5 @@
 // Setiap versi baru di hosting otomatis terambil saat internet ada.
-const V='pdd-v20';
+const V='pdd-v21';
 const SHELL=['./','index.html','config.js','pasang.html','manifest.json','icons/v2-192.png','icons/v2-512.png','icons/v2-favicon.png','lib/jszip.min.js','lib/space-grotesk-latin-500-normal.woff2','lib/space-grotesk-latin-700-normal.woff2','lib/archivo-black-latin-400-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='pdd-kecil').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
