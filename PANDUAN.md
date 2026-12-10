@@ -85,3 +85,5 @@ mengganti nama, minta dibuatkan sidik jari baru. Ini pembatas ringan di tampilan
 ## To-Do List (catatan hari ke depan)
 
 Tombol **✅ To-Do** ada di beranda. Tugas langsung tersimpan di perangkat dan terkirim ke Google Drive otomatis saat ada sinyal, jadi tetap bisa dipakai tanpa jaringan. Tugas bisa diberi tanggal (Hari Ini, Besok, Lusa, Minggu Depan), dicentang, dan dihapus. Agar tugas dibagikan antar perangkat, tempel kode `google-drive.gs` terbaru di Apps Script lalu Deploy versi baru.
+
+Tugas disimpan di Google Sheets, tab **To-Do** pada spreadsheet `1pkCiadmaNdpo4rra4u-70W2Q4ozMfb6y4RXjrxJz5cY` (ganti lewat Script property `TODO_SHEET` bila perlu). Setelah menempel kode baru, jalankan `siapkan` sekali dari editor untuk memberi izin Google Sheets. Tab dibuat otomatis, dan tugas lama dari `todo.json` ikut dipindahkan. Kolomnya: ID, Tugas, Tanggal, Selesai, Oleh, Dibuat. Tugas juga bisa ditambah langsung di Sheets cukup dengan mengisi kolom **Tugas** (dan Tanggal bila mau). ID dibuat otomatis, dan aplikasi membaca ulang setiap menit. Jangan mengubah kolom ID.
