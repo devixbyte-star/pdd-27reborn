@@ -232,24 +232,31 @@ var TODO_KOLOM = ['ID', 'Tugas', 'Tanggal', 'Selesai', 'Oleh', 'Dibuat'];
 function todoLembar_() {
   var ss = SpreadsheetApp.openById(props_().getProperty('TODO_SHEET') || TODO_SHEET);
   var sh = ss.getSheetByName(TODO_TAB);
-  if (sh) return sh;
-  sh = ss.insertSheet(TODO_TAB);
-  sh.getRange(1, 1, 1, TODO_KOLOM.length).setValues([TODO_KOLOM]).setFontWeight('bold').setBackground('#ffe14d');
-  sh.setFrozenRows(1);
-  sh.getRange('A:A').setNumberFormat('@');
-  sh.getRange('C:C').setNumberFormat('yyyy-mm-dd');
-  sh.getRange('F:F').setNumberFormat('yyyy-mm-dd hh:mm');
-  sh.setColumnWidth(1, 130); sh.setColumnWidth(2, 380); sh.setColumnWidth(3, 110);
-  sh.setColumnWidth(4, 70); sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 140);
-  // pindahkan isi todo.json lama (kalau ada) supaya tugas lama tidak hilang
-  var lama = props_().getProperty('TODO_ID');
-  if (lama) {
+  if (!sh) {
+    sh = ss.insertSheet(TODO_TAB);
+    sh.getRange(1, 1, 1, TODO_KOLOM.length).setValues([TODO_KOLOM]).setFontWeight('bold').setBackground('#ffe14d');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('C:C').setNumberFormat('yyyy-mm-dd');
+    sh.getRange('F:F').setNumberFormat('yyyy-mm-dd hh:mm');
+    sh.setColumnWidth(1, 130); sh.setColumnWidth(2, 380); sh.setColumnWidth(3, 110);
+    sh.setColumnWidth(4, 70); sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 140);
+  }
+  todoPindahLama_(sh);
+  return sh;
+}
+/** Sekali saja: pindahkan isi todo.json lama ke Sheets bila tab masih kosong. */
+function todoPindahLama_(sh) {
+  var p = props_();
+  if (p.getProperty('TODO_PINDAH')) return;
+  var lama = p.getProperty('TODO_ID');
+  if (lama && sh.getLastRow() < 2) {
     try {
       var f = DriveApp.getFileById(lama);
-      if (!f.isTrashed()) notaBaca_(f).forEach(function (t) { todoTambah_(sh, t); });
+      if (!f.isTrashed()) notaBaca_(f).forEach(function (t) { if (t && t.id && t.teks) todoTambah_(sh, t); });
     } catch (x) {}
   }
-  return sh;
+  p.setProperty('TODO_PINDAH', '1');
 }
 function todoTambah_(sh, t) {
   sh.appendRow(todoBaris_(t));
