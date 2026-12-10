@@ -12,7 +12,8 @@ function siapkan() {
   if (!props_().getProperty('SANDI')) throw new Error('Isi dulu Script property bernama SANDI');
   var f = akar_();
   panggil_(API + '?pageSize=1');
-  Logger.log('Siap. Folder: ' + f.getUrl());
+  var t = todoLembar_(); // minta izin Google Sheets + buat tab To-Do
+  Logger.log('Siap. Folder: ' + f.getUrl() + ' | To-Do: ' + t.getParent().getUrl());
 }
 
 function doPost(e) {
@@ -221,16 +222,76 @@ function notaHapus_(q) {
   } finally { kunci.releaseLock(); }
 }
 
-/* ---------- to-do list: satu berkas todo.json di folder arsip ---------- */
-function todoBerkas_() {
-  var id = props_().getProperty('TODO_ID');
-  if (id) { try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (x) {} }
-  var baru = akar_().createFile('todo.json', '[]', 'application/json');
-  props_().setProperty('TODO_ID', baru.getId());
-  return baru;
+/* ---------- to-do list: tab "To-Do" di Google Sheets ----------
+ * Bisa juga diedit langsung di Sheets: tambah baris (isi kolom Tugas saja cukup),
+ * centang kolom Selesai, atau hapus baris. Aplikasi membaca ulang tiap menit. */
+var TODO_SHEET = '1pkCiadmaNdpo4rra4u-70W2Q4ozMfb6y4RXjrxJz5cY'; // bisa ditimpa Script property TODO_SHEET
+var TODO_TAB = 'To-Do';
+var TODO_KOLOM = ['ID', 'Tugas', 'Tanggal', 'Selesai', 'Oleh', 'Dibuat'];
+
+function todoLembar_() {
+  var ss = SpreadsheetApp.openById(props_().getProperty('TODO_SHEET') || TODO_SHEET);
+  var sh = ss.getSheetByName(TODO_TAB);
+  if (sh) return sh;
+  sh = ss.insertSheet(TODO_TAB);
+  sh.getRange(1, 1, 1, TODO_KOLOM.length).setValues([TODO_KOLOM]).setFontWeight('bold').setBackground('#ffe14d');
+  sh.setFrozenRows(1);
+  sh.getRange('A:A').setNumberFormat('@');
+  sh.getRange('C:C').setNumberFormat('yyyy-mm-dd');
+  sh.getRange('F:F').setNumberFormat('yyyy-mm-dd hh:mm');
+  sh.setColumnWidth(1, 130); sh.setColumnWidth(2, 380); sh.setColumnWidth(3, 110);
+  sh.setColumnWidth(4, 70); sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 140);
+  // pindahkan isi todo.json lama (kalau ada) supaya tugas lama tidak hilang
+  var lama = props_().getProperty('TODO_ID');
+  if (lama) {
+    try {
+      var f = DriveApp.getFileById(lama);
+      if (!f.isTrashed()) notaBaca_(f).forEach(function (t) { todoTambah_(sh, t); });
+    } catch (x) {}
+  }
+  return sh;
+}
+function todoTambah_(sh, t) {
+  sh.appendRow(todoBaris_(t));
+  sh.getRange(sh.getLastRow(), 4).insertCheckboxes().setValue(t.selesai === true);
+}
+function todoBaris_(t) {
+  return [String(t.id), t.teks, t.tanggal || '', t.selesai === true, t.oleh || '', new Date(Number(t.dibuat) || Date.now())];
+}
+function todoTanggal_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  v = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
+/** Baca semua baris; baris yang ditambah manual tanpa ID diberi ID otomatis. */
+function todoBaca_(sh) {
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  var data = sh.getRange(2, 1, n, TODO_KOLOM.length).getValues(), hasil = [];
+  data.forEach(function (r, i) {
+    var teks = String(r[1] || '').trim();
+    if (!teks) return;
+    var id = String(r[0] || '').trim();
+    var selesai = r[3] === true || String(r[3]).toUpperCase() === 'TRUE';
+    if (!/^[\w-]{1,60}$/.test(id)) { // baris yang diketik manual di Sheets
+      id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      sh.getRange(i + 2, 1).setValue(id);
+      sh.getRange(i + 2, 4).insertCheckboxes().setValue(selesai);
+      if (!(r[5] instanceof Date)) sh.getRange(i + 2, 6).setValue(new Date());
+    }
+    hasil.push({ id: id, teks: teks.slice(0, 200), tanggal: todoTanggal_(r[2]),
+                 selesai: selesai,
+                 oleh: String(r[4] || '').slice(0, 30),
+                 dibuat: r[5] instanceof Date ? r[5].getTime() : (Number(r[5]) || 0), _baris: i + 2 });
+  });
+  return hasil;
 }
 function todoDaftar_() {
-  return { todo: notaBaca_(todoBerkas_()) };
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    return { todo: todoBaca_(todoLembar_()).map(function (t) { delete t._baris; return t; }) };
+  } finally { kunci.releaseLock(); }
 }
 function todoSimpan_(q) {
   var t = q.todo || {};
@@ -246,10 +307,10 @@ function todoSimpan_(q) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
-    var f = todoBerkas_(), daftar = notaBaca_(f), i = -1;
-    daftar.forEach(function (x, n) { if (x.id === bersih.id) i = n; });
-    if (i >= 0) daftar[i] = bersih; else { daftar.push(bersih); if (daftar.length > 2000) daftar.shift(); }
-    f.setContent(JSON.stringify(daftar));
+    var sh = todoLembar_(), ada = null;
+    todoBaca_(sh).forEach(function (x) { if (x.id === bersih.id) ada = x; });
+    if (ada) sh.getRange(ada._baris, 1, 1, TODO_KOLOM.length).setValues([todoBaris_(bersih)]);
+    else todoTambah_(sh, bersih);
     return { todo: bersih };
   } finally { kunci.releaseLock(); }
 }
@@ -257,8 +318,10 @@ function todoHapus_(q) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
-    var f = todoBerkas_(), daftar = notaBaca_(f);
-    f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
+    var sh = todoLembar_();
+    todoBaca_(sh).filter(function (x) { return x.id === q.id; })
+      .sort(function (a, b) { return b._baris - a._baris; })
+      .forEach(function (x) { sh.deleteRow(x._baris); });
     return {};
   } finally { kunci.releaseLock(); }
 }
