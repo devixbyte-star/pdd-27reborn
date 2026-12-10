@@ -15,6 +15,13 @@ function siapkan() {
   Logger.log('Siap. Folder: ' + f.getUrl());
 }
 
+/** Buka alamat /exec di browser untuk memeriksa skrip. */
+function doGet() {
+  var p = props_();
+  return balas_({ ok: true, versi: 'todo-2', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
+                  fiturToDo: true, fiturNota: true });
+}
+
 function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
