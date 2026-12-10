@@ -73,7 +73,7 @@ async function drive(aksi,data={}){
     }
   }
   if(err)throw new Error('koneksi ke Drive gagal');
-  if(!j.ok){if(j.kode===401)keluar();const e=new Error(j.pesan||'Drive menolak');e.status=j.kode;throw e}
+  if(!j.ok){if(j.kode===401)keluar();const e=new Error(aksi==='masuk'&&C.sandiOtomatis&&j.kode===400?'Kata sandi di skrip Google (SANDI) belum sama dengan yang dipakai aplikasi. Perbaiki di Script properties.':j.pesan||'Drive menolak');e.status=j.kode;throw e}
   return j;
 }
 const keB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(blob)});
@@ -162,7 +162,7 @@ async function unggah(files,dateFor){
       let thumb=null;const t=await kecil(blob,type);
       if(t){try{thumb=(await drive('kecil',{id:h.id,data:await keB64(t)})).thumb}catch(e){}}
       items.unshift({...info,id:h.id,path:h.id,thumb,added:h.added,size:blob.size});ok++;last=info.date;berhasil.push(f);
-    }catch(e){gagal.push(f.name+' ('+e.message+')')}
+    }catch(e){gagal.push(f.name+' ('+(e.message==='koneksi ke Drive gagal'?'koneksi terputus, coba lagi':e.message)+')')}
   }
   sibuk=false;bar.style.display='none';
   if(ok){year=+last.slice(0,4);month=+last.slice(5,7)-1}
@@ -195,7 +195,7 @@ function render(){
     <div class="aku">Masuk sebagai <b>${esc(S.nama)}</b> • ${perangkat()}</div>
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">✅ To-Do'+(td?' ('+td+')':'')+'</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">📝 To-Do List'+(td?' ('+td+')':'')+'</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
     ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
@@ -460,7 +460,7 @@ async function bukaTodo(){
 }
 function renderTodo(){
   $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
-  <h2 style="margin:14px 0 0"><span class="blk b2">To-Do List</span></h2>
+  <div class="thero"><span class="tfl">📝</span><h2><span class="blk b2">To-Do List</span></h2><p>Catatan tugas untuk hari ke depan</p><div class="tprog"><i id="tbar"></i></div><small id="tcount"></small></div>
   <form id="tform" class="panel nform"><label>Tugas<input id="t-teks" type="text" maxlength="200" placeholder="Contoh: Cetak banner untuk Bu Sari" autocomplete="off" required></label>
   <label>Tanggal<input id="t-tgl" type="date" value="${ymd(new Date())}"></label>
   <div class="chips"><button type="button" class="btn" data-tq="0">Hari Ini</button><button type="button" class="btn" data-tq="1">Besok</button><button type="button" class="btn" data-tq="2">Lusa</button><button type="button" class="btn" data-tq="7">Minggu Depan</button></div>
@@ -473,11 +473,12 @@ function isiTodo(){
   const hariIni=ymd(new Date()),urut=(a,b)=>(a.tanggal||'9999').localeCompare(b.tanggal||'9999')||a.dibuat-b.dibuat;
   const buka=todos.filter(x=>!x.selesai).sort(urut),sel=todos.filter(x=>x.selesai).sort((a,b)=>b.dibuat-a.dibuat);
   const baris=x=>`<div class="trow${x.selesai?' sel':''}${!x.selesai&&x.tanggal&&x.tanggal<hariIni?' tlt':''}"><button class="cek" data-tcek="${esc(x.id)}" aria-label="Tandai selesai">${x.selesai?'☑':'☐'}</button><div class="tt"><span>${esc(x.teks)}</span><small>${esc(x.oleh||'')}${x.tanggal?' • '+tanggalTodo(x.tanggal):''}</small></div><button class="add" data-thapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`;
-  const grup=(j,a)=>a.length?`<div class="tjudul">${j} (${a.length})</div>`+a.map(baris).join(''):'';
+  const grup=(j,a)=>a.length?`<div class="tjudul ${/Terlambat/.test(j)?'r':/Hari Ini/.test(j)?'y':/Selesai/.test(j)?'g':'p'}">${j} (${a.length})</div>`+a.map(baris).join(''):'';
   const tlt=buka.filter(x=>x.tanggal&&x.tanggal<hariIni),hi=buka.filter(x=>x.tanggal===hariIni),nanti=buka.filter(x=>x.tanggal>hariIni),tanpa=buka.filter(x=>!x.tanggal);
   const tg={};nanti.forEach(x=>(tg[x.tanggal]=tg[x.tanggal]||[]).push(x));
   L.innerHTML=(buka.length?grup('⚠️ Terlambat',tlt)+grup('📌 Hari Ini',hi)+Object.keys(tg).sort().map(d=>grup('🗓️ '+tanggalTodo(d),tg[d])).join('')+grup('Tanpa Tanggal',tanpa):'<div class="empty">Belum ada tugas. Tambahkan di atas.</div>')
     +(sel.length?grup('✅ Selesai',sel.slice(0,15))+'<div class="bar"><button class="btn" data-tbersih="1">Hapus Semua yang Selesai</button></div>':'');
+  const tot=todos.length,dn=sel.length;$('#tbar').style.width=(tot?Math.round(dn/tot*100):0)+'%';$('#tcount').textContent=tot?`${dn} dari ${tot} tugas selesai`:'Mulai tambahkan tugas pertama Anda';
   $('#tstatus').textContent=antri.length?`⏳ ${antri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:skripLama?'⚠️ Skrip Google perlu diperbarui agar tugas bisa dibagikan. Sementara tersimpan di perangkat ini.':todoMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Drive';
 }
 function tambahTodo(){

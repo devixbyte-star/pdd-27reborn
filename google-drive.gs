@@ -41,9 +41,10 @@ function tanda_(teks) {
 }
 function masuk_(sandi) {
   var c = CacheService.getScriptCache(), gagal = Number(c.get('gagal') || 0);
-  if (gagal >= 30) return { ok: false, kode: 429, pesan: 'Terlalu banyak percobaan. Tunggu 10 menit.' };
   var benar = props_().getProperty('SANDI');
-  if (!benar || sandi !== benar) {
+  if (!benar) return { ok: false, kode: 400, pesan: 'SANDI belum diisi di Script properties' };
+  if (sandi !== benar) {
+    if (gagal >= 30) return { ok: false, kode: 429, pesan: 'Terlalu banyak percobaan. Tunggu 10 menit.' };
     c.put('gagal', String(gagal + 1), 600);
     Utilities.sleep(1000);
     return { ok: false, kode: 400, pesan: 'Kata sandi salah' };
@@ -51,6 +52,8 @@ function masuk_(sandi) {
   var sampai = String(Date.now() + 90 * 24 * 3600 * 1000);
   return { ok: true, token: sampai + '.' + tanda_(sampai) };
 }
+/** Jalankan dari editor bila terkunci "Terlalu banyak percobaan". */
+function bukaKunci() { CacheService.getScriptCache().remove('gagal'); Logger.log('Kunci dibuka'); }
 function sah_(token) {
   var p = String(token || '').split('.');
   return p.length === 2 && Number(p[0]) > Date.now() && tanda_(p[0]) === p[1];
