@@ -81,3 +81,7 @@ Data tersimpan di berkas `nota.json` pada folder arsip di Google Drive. Berkas i
 Untuk masuk, pengguna mengetik nama samarannya di kolom yang tersembunyi (seperti sandi).
 Yang tersimpan di `config.js` hanya sidik jarinya (`kunciNama`), bukan namanya. Untuk menambah atau
 mengganti nama, minta dibuatkan sidik jari baru. Ini pembatas ringan di tampilan aplikasi, bukan pengaman penuh.
+
+## To-Do List (catatan hari ke depan)
+
+Tombol **✅ To-Do** ada di beranda. Tugas langsung tersimpan di perangkat dan terkirim ke Google Drive otomatis saat ada sinyal, jadi tetap bisa dipakai tanpa jaringan. Tugas bisa diberi tanggal (Hari Ini, Besok, Lusa, Minggu Depan), dicentang, dan dihapus. Agar tugas dibagikan antar perangkat, tempel kode `google-drive.gs` terbaru di Apps Script lalu Deploy versi baru.

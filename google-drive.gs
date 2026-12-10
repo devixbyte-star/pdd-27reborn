@@ -22,7 +22,8 @@ function doPost(e) {
     if (!sah_(q.token)) return balas_({ ok: false, kode: 401, pesan: 'Sesi berakhir' });
     var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
                  ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_,
-                 notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_ }[q.aksi];
+                 notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_,
+                 todoDaftar: todoDaftar_, todoSimpan: todoSimpan_, todoHapus: todoHapus_ }[q.aksi];
     if (!aksi) throw new Error('Perintah tidak dikenal');
     var h = aksi(q); h.ok = true;
     return balas_(h);
@@ -212,6 +213,48 @@ function notaHapus_(q) {
   kunci.waitLock(20000);
   try {
     var f = notaBerkas_(), daftar = notaBaca_(f);
+    f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
+    return {};
+  } finally { kunci.releaseLock(); }
+}
+
+/* ---------- to-do list: satu berkas todo.json di folder arsip ---------- */
+function todoBerkas_() {
+  var id = props_().getProperty('TODO_ID');
+  if (id) { try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  var baru = akar_().createFile('todo.json', '[]', 'application/json');
+  props_().setProperty('TODO_ID', baru.getId());
+  return baru;
+}
+function todoDaftar_() {
+  return { todo: notaBaca_(todoBerkas_()) };
+}
+function todoSimpan_(q) {
+  var t = q.todo || {};
+  if (!/^[\w-]{1,60}$/.test(String(t.id))) throw new Error('ID tidak sah');
+  var teks = String(t.teks || '').trim().slice(0, 200);
+  if (!teks) throw new Error('Tugas kosong');
+  var bersih = {
+    id: String(t.id), teks: teks,
+    tanggal: /^\d{4}-\d{2}-\d{2}$/.test(t.tanggal) ? t.tanggal : '',
+    selesai: t.selesai === true, oleh: String(t.oleh || '').slice(0, 30),
+    dibuat: angka_(t.dibuat, 9e15) || Date.now()
+  };
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var f = todoBerkas_(), daftar = notaBaca_(f), i = -1;
+    daftar.forEach(function (x, n) { if (x.id === bersih.id) i = n; });
+    if (i >= 0) daftar[i] = bersih; else { daftar.push(bersih); if (daftar.length > 2000) daftar.shift(); }
+    f.setContent(JSON.stringify(daftar));
+    return { todo: bersih };
+  } finally { kunci.releaseLock(); }
+}
+function todoHapus_(q) {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var f = todoBerkas_(), daftar = notaBaca_(f);
     f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
     return {};
   } finally { kunci.releaseLock(); }

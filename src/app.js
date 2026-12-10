@@ -60,7 +60,7 @@ function pastikanToken(){
 async function drive(aksi,data={}){
   if(aksi!=='masuk'&&C.sandiOtomatis&&S&&!S.token)await pastikanToken();
   let j,err;
-  const ulang=['masuk','daftar','notaDaftar','ambilKecil','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
+  const ulang=['masuk','daftar','notaDaftar','todoDaftar','todoSimpan','todoHapus','ambilKecil','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
   for(let n=1;n<=ulang;n++){
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),aksi==='masuk'||aksi==='daftar'?40000:90000);
     try{
@@ -187,15 +187,15 @@ function aktivitas(){
 }
 function render(){
   const app=$('#app');if(!S){app.innerHTML='';return}
-  if(tampil==='nota'){tick();return}
-  const now=new Date(),today=ymd(now);
+  if(tampil!=='arsip'){tick();return}
+  const now=new Date(),today=ymd(now),td=(simpan.get('pdd-todo')||[]).filter(x=>!x.selesai&&x.tanggal&&x.tanggal<=today).length;
   if(month===null){
     const Y=items.filter(i=>i.date.startsWith(year+'-')),vy=Y.filter(isVid).length;
     let h=`<div class="top"><span class="blk b1" style="font-size:1.3rem;transform:rotate(-2deg)">DOKU27 Reborn</span><span class="mini" id="hdr"></span></div>
     <div class="aku">Masuk sebagai <b>${esc(S.nama)}</b> • ${perangkat()}</div>
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">✅ To-Do'+(td?' ('+td+')':'')+'</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
     ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
@@ -274,7 +274,7 @@ async function cek(){
     toast('🔔 '+t,6000);
     if(window.Notification&&Notification.permission==='granted')navigator.serviceWorker?.ready.then(r=>r.showNotification('DOKU27 Reborn',{body:t,icon:'icons/v2-192.png'})).catch(()=>{});
   }
-  if(tampil!=='nota'&&!$('#upz')?.innerHTML)render();
+  if(tampil==='arsip'&&!$('#upz')?.innerHTML)render();
 }
 
 /* ===== masuk dan keluar ===== */
@@ -293,7 +293,7 @@ async function bukaArsip(){
 }
 const catat=()=>{if(SIAP&&S&&S.ingat)simpan.set('pdd-daftar',items)};
 let terakhir=0;
-function keluar(){simpan.set('pdd-nota',null);tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function keluar(){simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   if(!await cekNama($('#nama').value))return $('#lerr').textContent='Nama samaran salah.';
@@ -423,6 +423,75 @@ function salinNota(id){
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Teks nota disalin'),()=>toast('Tidak dapat menyalin'));
 }
 
+/* ===== to-do list: tersimpan dulu di perangkat, dikirim ke Drive saat ada sinyal ===== */
+let todos=null,antri=simpan.get('pdd-todo-antri')||[],sinkronJalan=false,skripLama=false,todoMuat=false;
+const idOp=o=>o.todo?o.todo.id:o.id;
+const simpanTodo=()=>{simpan.set('pdd-todo',todos);simpan.set('pdd-todo-antri',antri)};
+const tanggalTodo=d=>{const n=new Date(),b=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=new Date(d+'T00:00:00');return d===ymd(n)?'Hari Ini':d===ymd(b)?'Besok':HARI[t.getDay()]+', '+t.getDate()+' '+BLN[t.getMonth()]};
+function terapkanAntri(daftar){
+  let r=daftar.slice();
+  for(const o of antri){if(o.op==='simpan'){const i=r.findIndex(x=>x.id===o.todo.id);if(i>=0)r[i]=o.todo;else r.push(o.todo)}else r=r.filter(x=>x.id!==o.id)}
+  return r;
+}
+function antriKan(op){antri=antri.filter(o=>idOp(o)!==idOp(op));antri.push(op);simpanTodo()}
+async function sinkron(){
+  if(sinkronJalan||!antri.length||!S||skripLama)return;
+  sinkronJalan=true;
+  try{
+    while(antri.length&&S){
+      const op=antri[0];
+      if(op.op==='simpan')await drive('todoSimpan',{todo:op.todo});else await drive('todoHapus',{id:op.id});
+      const i=antri.indexOf(op);if(i>=0)antri.splice(i,1);simpanTodo();
+    }
+  }catch(e){if(/tidak dikenal/i.test(e.message))skripLama=true}
+  sinkronJalan=false;if(tampil==='todo')isiTodo();
+}
+async function muatTodo(){
+  todoMuat=true;if(tampil==='todo')isiTodo();
+  try{const d=(await drive('todoDaftar')).todo;todos=terapkanAntri(d);simpanTodo();skripLama=false}
+  catch(e){if(/tidak dikenal/i.test(e.message))skripLama=true}
+  todoMuat=false;if(tampil==='todo')isiTodo();
+}
+async function bukaTodo(){
+  tampil='todo';scrollTo(0,0);skripLama=false;
+  if(todos===null)todos=simpan.get('pdd-todo')||[];
+  renderTodo();
+  await sinkron();await muatTodo();
+}
+function renderTodo(){
+  $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
+  <h2 style="margin:14px 0 0"><span class="blk b2">To-Do List</span></h2>
+  <form id="tform" class="panel nform"><label>Tugas<input id="t-teks" type="text" maxlength="200" placeholder="Contoh: Cetak banner untuk Bu Sari" autocomplete="off" required></label>
+  <label>Tanggal<input id="t-tgl" type="date" value="${ymd(new Date())}"></label>
+  <div class="chips"><button type="button" class="btn" data-tq="0">Hari Ini</button><button type="button" class="btn" data-tq="1">Besok</button><button type="button" class="btn" data-tq="2">Lusa</button><button type="button" class="btn" data-tq="7">Minggu Depan</button></div>
+  <button class="btn pu" type="submit">＋ Tambah Tugas</button></form>
+  <div id="tstatus" class="aku"></div><div id="tlist"></div>`;
+  isiTodo();tick();
+}
+function isiTodo(){
+  const L=$('#tlist');if(!L)return;
+  const hariIni=ymd(new Date()),urut=(a,b)=>(a.tanggal||'9999').localeCompare(b.tanggal||'9999')||a.dibuat-b.dibuat;
+  const buka=todos.filter(x=>!x.selesai).sort(urut),sel=todos.filter(x=>x.selesai).sort((a,b)=>b.dibuat-a.dibuat);
+  const baris=x=>`<div class="trow${x.selesai?' sel':''}${!x.selesai&&x.tanggal&&x.tanggal<hariIni?' tlt':''}"><button class="cek" data-tcek="${esc(x.id)}" aria-label="Tandai selesai">${x.selesai?'☑':'☐'}</button><div class="tt"><span>${esc(x.teks)}</span><small>${esc(x.oleh||'')}${x.tanggal?' • '+tanggalTodo(x.tanggal):''}</small></div><button class="add" data-thapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`;
+  const grup=(j,a)=>a.length?`<div class="tjudul">${j} (${a.length})</div>`+a.map(baris).join(''):'';
+  const tlt=buka.filter(x=>x.tanggal&&x.tanggal<hariIni),hi=buka.filter(x=>x.tanggal===hariIni),nanti=buka.filter(x=>x.tanggal>hariIni),tanpa=buka.filter(x=>!x.tanggal);
+  const tg={};nanti.forEach(x=>(tg[x.tanggal]=tg[x.tanggal]||[]).push(x));
+  L.innerHTML=(buka.length?grup('⚠️ Terlambat',tlt)+grup('📌 Hari Ini',hi)+Object.keys(tg).sort().map(d=>grup('🗓️ '+tanggalTodo(d),tg[d])).join('')+grup('Tanpa Tanggal',tanpa):'<div class="empty">Belum ada tugas. Tambahkan di atas.</div>')
+    +(sel.length?grup('✅ Selesai',sel.slice(0,15))+'<div class="bar"><button class="btn" data-tbersih="1">Hapus Semua yang Selesai</button></div>':'');
+  $('#tstatus').textContent=antri.length?`⏳ ${antri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:skripLama?'⚠️ Skrip Google perlu diperbarui agar tugas bisa dibagikan. Sementara tersimpan di perangkat ini.':todoMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Drive';
+}
+function tambahTodo(){
+  const teks=$('#t-teks').value.trim();if(!teks)return;
+  const x={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),teks,tanggal:$('#t-tgl').value||'',selesai:false,oleh:S.nama,dibuat:Date.now()};
+  todos.push(x);antriKan({op:'simpan',todo:x});$('#t-teks').value='';isiTodo();sinkron();
+}
+function ubahTodo(id,f){const x=todos.find(t=>t.id===id);if(!x)return;f(x);antriKan({op:'simpan',todo:{...x}});isiTodo();sinkron()}
+function hapusTodo(id){todos=todos.filter(x=>x.id!==id);antriKan({op:'hapus',id});isiTodo();sinkron()}
+document.addEventListener('submit',e=>{if(e.target.id==='tform'){e.preventDefault();tambahTodo()}});
+addEventListener('online',()=>sinkron());
+setInterval(()=>{if(!document.hidden&&S&&!skripLama)sinkron()},15000);
+setInterval(()=>{if(!document.hidden&&tampil==='todo'&&!sinkronJalan&&!antri.length)muatTodo()},60000);
+
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(t.id==='enter'){if(S||await pulihkan())bukaArsip();else bukaLogin();$('#splash').classList.add('off');return}
@@ -437,6 +506,12 @@ document.addEventListener('click',async e=>{
   else if(d.close)tutup();
   else if(d.keluar)keluar();
   else if(d.nota)bukaNota();
+  else if(d.todo)bukaTodo();
+  else if(d.tback){tampil='arsip';render();scrollTo(0,0)}
+  else if(d.tcek)ubahTodo(d.tcek,x=>{x.selesai=!x.selesai});
+  else if(d.tq){const n=new Date();n.setDate(n.getDate()+(+d.tq));$('#t-tgl').value=ymd(n)}
+  else if(d.tbersih){todos.filter(x=>x.selesai).forEach(x=>hapusTodo(x.id))}
+  else if(d.thapus){if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin?';return}hapusTodo(d.thapus)}
   else if(d.nback){if(nf){if(nf.id)nd=nf.id;nf=null;renderNota()}else if(nd!==null){nd=null;renderNota()}else{tampil='arsip';render();scrollTo(0,0)}}
   else if(d.nbaru){nf={tanggal:ymd(new Date()),pelanggan:'',kategori:'jasa',items:[{nama:'',qty:1,harga:''}],bayar:'lunas',catatan:'',_dari:'list'};renderNota();scrollTo(0,0)}
   else if(d.nbuka){nd=d.nbuka;renderNota();scrollTo(0,0)}
