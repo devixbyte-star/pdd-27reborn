@@ -1,5 +1,11 @@
 const $=s=>document.querySelector(s);
-const C=window.PDD||{},SIAP=!!C.drive;
+// Cadangan bila config.js gagal dimuat (jaringan putus, cache lama, diblokir), supaya nama samaran tetap dikenali.
+// Selama config.js terbaca, isinya yang dipakai. Samakan isi ini setiap kali config.js diubah.
+const CADANGAN={drive:"https://script.google.com/macros/s/AKfycbyzWI49CG5-7LdUOl5hJoxXjwxL9XMgnSHPwgK4N9rVvrdreO0BWHJq4BbE-XX7TJUI/exec",
+  sandiOtomatis:"dokumentasi27rwa",
+  kunciNama:["33ca8b8bbee40d28497dbc0dd6df186038e32b6ae8de58a5ac1fef51cbd604f8","939aef91cc16e40f17f33f349b466d0cf69f527bc0a9ab14da8f04bf0bd8043d","eff4f0897d6b078867b4efcac9b591214fa8149d561c70676688d62019d3df7a","a5a598b451454fd3191a595afcabaee07a134824a272a70e65c9b5ee5bf9ff4f"],
+  folder:"https://drive.google.com/drive/folders/1MVvN5jJfslI5N3dxClfXue5SeDzfpAQy",apk:"PDD-Arsip.apk"};
+const C=window.PDD&&window.PDD.drive?window.PDD:CADANGAN,SIAP=!!C.drive;
 const BLN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const WARNA=['#ff8f9c','#8aa0f5','#8257e6','#9ff3f1'];
@@ -278,7 +284,7 @@ async function cek(){
 }
 
 /* ===== masuk dan keluar ===== */
-function bukaLogin(){$('#login').classList.add('on');$('#nama').value='';if(C.sandiOtomatis){['#sandi','label[for=sandi]'].forEach(q=>$(q).style.display='none');$('#sandi').required=false}}
+function bukaLogin(){$('#login').classList.add('on');$('#nama').value='';const perlu=!C.sandiOtomatis;['#sandi','label[for=sandi]'].forEach(q=>$(q).style.display=perlu?'':'none');$('#sandi').required=perlu}
 document.addEventListener('change',e=>{if(e.target.id==='lihat'){const t=e.target.checked?'text':'password';$('#sandi').type=t;$('#nama').type=t}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP&&Date.now()-terakhir>60000)cek()});
 async function bukaArsip(){
