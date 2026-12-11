@@ -18,8 +18,8 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'todo-2', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
-                  fiturToDo: true, fiturNota: true });
+  return balas_({ ok: true, versi: 'sheets-1', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
+                  fiturToDo: true, fiturNota: true, sheetsTerhubung: !!p.getProperty('SHEET_ID') });
 }
 
 function doPost(e) {
@@ -267,5 +267,62 @@ function todoHapus_(q) {
     var f = todoBerkas_(), daftar = notaBaca_(f);
     f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
     return {};
+  } finally { kunci.releaseLock(); }
+}
+
+/* ---------- Google Sheets: rekap otomatis (salinan baca-saja dari data di Drive) ----------
+ * Jalankan SEKALI dari editor: sambungkanSheets. Lalu rekap diperbarui sendiri tiap 5 menit.
+ * Jangan mengedit isi tabnya: akan ditimpa lagi pada rekap berikutnya. */
+function sambungkanSheets() {
+  var ss = spreadsheet_();
+  var ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'rekapOtomatis'; });
+  if (!ada) ScriptApp.newTrigger('rekapOtomatis').timeBased().everyMinutes(5).create();
+  rekapOtomatis();
+  Logger.log('Sheets tersambung: ' + ss.getUrl());
+}
+function putuskanSheets() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'rekapOtomatis') ScriptApp.deleteTrigger(t); });
+  Logger.log('Rekap otomatis dimatikan. Spreadsheet tetap ada di Drive.');
+}
+function spreadsheet_() {
+  var id = props_().getProperty('SHEET_ID');
+  if (id) { try { var s = SpreadsheetApp.openById(id); if (!DriveApp.getFileById(id).isTrashed()) return s; } catch (x) {} }
+  var baru = SpreadsheetApp.create('DOKU27 Reborn - Rekap');
+  try { DriveApp.getFileById(baru.getId()).moveTo(akar_()); } catch (x) {}
+  props_().setProperty('SHEET_ID', baru.getId());
+  return baru;
+}
+function tab_(ss, nama, kepala, baris) {
+  var s = ss.getSheetByName(nama) || ss.insertSheet(nama);
+  s.clearContents();
+  var data = [kepala].concat(baris);
+  s.getRange(1, 1, data.length, kepala.length).setValues(data);
+  s.getRange(1, 1, 1, kepala.length).setFontWeight('bold').setBackground('#d9d2ff');
+  s.setFrozenRows(1);
+  return s;
+}
+function wib_(ms) { return ms ? Utilities.formatDate(new Date(Number(ms)), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm') : ''; }
+function rekapOtomatis() {
+  var kunci = LockService.getScriptLock();
+  if (!kunci.tryLock(20000)) return;
+  try {
+    var ss = spreadsheet_();
+    var up = daftar_().items.map(function (f) {
+      return [wib_(f.added), f.date, f.name, /^video/.test(f.type) ? 'Video' : 'Foto', Math.round(f.size / 1048576 * 10) / 10,
+              f.uploader, f.device, 'https://drive.google.com/file/d/' + f.id + '/view'];
+    });
+    tab_(ss, 'Unggahan', ['Waktu Unggah', 'Tanggal', 'Nama File', 'Jenis', 'Ukuran (MB)', 'Pengunggah', 'Perangkat', 'Tautan'], up);
+    var nota = notaBaca_(notaBerkas_()).map(function (n) {
+      return [n.no, n.tanggal, n.pelanggan, n.kategori === 'kemandirian' ? 'Hasil Kemandirian' : 'Penjualan Jasa',
+              (n.items || []).map(function (i) { return i.nama + ' ' + i.qty + ' x ' + i.harga; }).join('; '),
+              n.total, n.bayar === 'belum' ? 'Belum Lunas' : 'Lunas', n.oleh, n.catatan];
+    });
+    tab_(ss, 'Nota', ['No', 'Tanggal', 'Pelanggan', 'Jenis', 'Rincian', 'Total (Rp)', 'Pembayaran', 'Dicatat Oleh', 'Catatan'], nota);
+    var todo = notaBaca_(todoBerkas_()).map(function (t) {
+      return [t.teks, t.tanggal, t.selesai ? 'Selesai' : 'Belum', t.oleh, wib_(t.dibuat)];
+    });
+    tab_(ss, 'To-Do', ['Tugas', 'Tanggal', 'Status', 'Dibuat Oleh', 'Dibuat Pada'], todo);
+    var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Sheet1'.replace('S', 's')) || ss.getSheetByName('Lembar1');
+    if (awal && ss.getSheets().length > 1) ss.deleteSheet(awal);
   } finally { kunci.releaseLock(); }
 }

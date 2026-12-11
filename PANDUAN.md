@@ -85,3 +85,7 @@ mengganti nama, minta dibuatkan sidik jari baru. Ini pembatas ringan di tampilan
 ## To-Do List (catatan hari ke depan)
 
 Tombol **✅ To-Do** ada di beranda. Tugas langsung tersimpan di perangkat dan terkirim ke Google Drive otomatis saat ada sinyal, jadi tetap bisa dipakai tanpa jaringan. Tugas bisa diberi tanggal (Hari Ini, Besok, Lusa, Minggu Depan), dicentang, dan dihapus. Agar tugas dibagikan antar perangkat, tempel kode `google-drive.gs` terbaru di Apps Script lalu Deploy versi baru.
+
+## Rekap Google Sheets
+
+Tempel kode terbaru, simpan, lalu jalankan fungsi `sambungkanSheets` sekali dari editor Apps Script (beri izin Spreadsheet). Skrip membuat spreadsheet "DOKU27 Reborn - Rekap" di folder arsip dengan tab Unggahan, Nota, dan To-Do, lalu memperbaruinya otomatis tiap 5 menit. Isi tab adalah salinan baca-saja dan akan ditimpa pada rekap berikutnya. Untuk mematikan, jalankan `putuskanSheets`.
