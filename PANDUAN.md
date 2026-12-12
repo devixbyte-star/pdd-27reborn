@@ -92,4 +92,4 @@ Tempel kode terbaru, simpan, lalu jalankan fungsi `sambungkanSheets` sekali dari
 
 ## To-Do tersambung ke Google Sheets
 
-To-Do List aplikasi kini tersimpan di tab "To-Do" pada spreadsheet "TO DO LIST DK" (ID spreadsheet ada di `SHEET_TODO_BAWAAN` dalam skrip, atau Script property `TODO_SHEET_ID`). Akun pemilik skrip harus punya akses edit ke spreadsheet itu. Tugas yang ditulis langsung di Sheets muncul di aplikasi dalam sekitar 1 menit. Jangan mengubah urutan kolom atau nama tab.
+To-Do List aplikasi kini tersimpan di tab "To-Do" pada spreadsheet "DK 27S" (ID spreadsheet ada di `SHEET_TODO_BAWAAN` dalam skrip, atau Script property `TODO_SHEET_ID`). Akun pemilik skrip harus punya akses edit ke spreadsheet itu. Tugas yang ditulis langsung di Sheets muncul di aplikasi dalam sekitar 1 menit. Jangan mengubah urutan kolom atau nama tab.

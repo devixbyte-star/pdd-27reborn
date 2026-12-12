@@ -229,13 +229,13 @@ function notaHapus_(q) {
   } finally { kunci.releaseLock(); }
 }
 
-/* ---------- to-do list: tersimpan di tab "To-Do" pada spreadsheet "TO DO LIST DK" ----------
+/* ---------- to-do list: tersimpan di tab "To-Do" pada spreadsheet "DK 27S" ----------
  * Kolom: A ID, B Tugas, C Tanggal, D Selesai, E Oleh, F Dibuat. Jangan ubah urutan kolom atau nama tab. */
-var SHEET_TODO_BAWAAN = '1pkCiadmaNdpo4rra4u-70W2Q4ozMfb6y4RXjrxJz5cY';
+var SHEET_TODO_BAWAAN = '1N6BhgNKYLDb_do0-l0w73eOFEjkndsC6LLDlAraciRg';
 function todoSS_() {
   var id = props_().getProperty('TODO_SHEET_ID') || SHEET_TODO_BAWAAN;
   try { return SpreadsheetApp.openById(id); }
-  catch (x) { throw new Error('Spreadsheet To-Do tidak bisa dibuka. Pastikan akun pemilik skrip punya akses edit ke "TO DO LIST DK".'); }
+  catch (x) { throw new Error('Spreadsheet To-Do tidak bisa dibuka. Pastikan akun pemilik skrip punya akses edit ke "DK 27S".'); }
 }
 function todoTab_() {
   var ss = todoSS_(), s = ss.getSheetByName('To-Do');
