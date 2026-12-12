@@ -484,7 +484,7 @@ function isiTodo(){
   L.innerHTML=(buka.length?grup('⚠️ Terlambat',tlt)+grup('📌 Hari Ini',hi)+Object.keys(tg).sort().map(d=>grup('🗓️ '+tanggalTodo(d),tg[d])).join('')+grup('Tanpa Tanggal',tanpa):'<div class="empty">Belum ada tugas. Tambahkan di atas.</div>')
     +(sel.length?grup('✅ Selesai',sel.slice(0,15))+'<div class="bar"><button class="btn" data-tbersih="1">Hapus Semua yang Selesai</button></div>':'');
   const tot=todos.length,dn=sel.length;$('#tbar').style.width=(tot?Math.round(dn/tot*100):0)+'%';$('#tcount').textContent=tot?`${dn} dari ${tot} tugas selesai`:'Mulai tambahkan tugas pertama Anda';
-  $('#tstatus').textContent=antri.length?`⏳ ${antri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:skripLama?'⚠️ Skrip Google perlu diperbarui agar tugas bisa dibagikan. Sementara tersimpan di perangkat ini.':todoMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Drive';
+  $('#tstatus').textContent=antri.length?`⏳ ${antri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:skripLama?'⚠️ Skrip Google perlu diperbarui agar tugas bisa dibagikan. Sementara tersimpan di perangkat ini.':todoMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Sheets';
 }
 function tambahTodo(){
   const teks=$('#t-teks').value.trim();if(!teks)return;

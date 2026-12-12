@@ -89,3 +89,7 @@ Tombol **✅ To-Do** ada di beranda. Tugas langsung tersimpan di perangkat dan t
 ## Rekap Google Sheets
 
 Tempel kode terbaru, simpan, lalu jalankan fungsi `sambungkanSheets` sekali dari editor Apps Script (beri izin Spreadsheet). Skrip membuat spreadsheet "DOKU27 Reborn - Rekap" di folder arsip dengan tab Unggahan, Nota, dan To-Do, lalu memperbaruinya otomatis tiap 5 menit. Isi tab adalah salinan baca-saja dan akan ditimpa pada rekap berikutnya. Untuk mematikan, jalankan `putuskanSheets`.
+
+## To-Do tersambung ke Google Sheets
+
+To-Do List aplikasi kini tersimpan di tab "To-Do" pada spreadsheet "TO DO LIST DK" (ID spreadsheet ada di `SHEET_TODO_BAWAAN` dalam skrip, atau Script property `TODO_SHEET_ID`). Akun pemilik skrip harus punya akses edit ke spreadsheet itu. Tugas yang ditulis langsung di Sheets muncul di aplikasi dalam sekitar 1 menit. Jangan mengubah urutan kolom atau nama tab.

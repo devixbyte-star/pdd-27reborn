@@ -18,8 +18,8 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-1', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
-                  fiturToDo: true, fiturNota: true, sheetsTerhubung: !!p.getProperty('SHEET_ID') });
+  return balas_({ ok: true, versi: 'sambung-2', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
+                  fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
 function doPost(e) {
@@ -229,16 +229,52 @@ function notaHapus_(q) {
   } finally { kunci.releaseLock(); }
 }
 
-/* ---------- to-do list: satu berkas todo.json di folder arsip ---------- */
-function todoBerkas_() {
-  var id = props_().getProperty('TODO_ID');
-  if (id) { try { var f = DriveApp.getFileById(id); if (!f.isTrashed()) return f; } catch (x) {} }
-  var baru = akar_().createFile('todo.json', '[]', 'application/json');
-  props_().setProperty('TODO_ID', baru.getId());
-  return baru;
+/* ---------- to-do list: tersimpan di tab "To-Do" pada spreadsheet "TO DO LIST DK" ----------
+ * Kolom: A ID, B Tugas, C Tanggal, D Selesai, E Oleh, F Dibuat. Jangan ubah urutan kolom atau nama tab. */
+var SHEET_TODO_BAWAAN = '1pkCiadmaNdpo4rra4u-70W2Q4ozMfb6y4RXjrxJz5cY';
+function todoSS_() {
+  var id = props_().getProperty('TODO_SHEET_ID') || SHEET_TODO_BAWAAN;
+  try { return SpreadsheetApp.openById(id); }
+  catch (x) { throw new Error('Spreadsheet To-Do tidak bisa dibuka. Pastikan akun pemilik skrip punya akses edit ke "TO DO LIST DK".'); }
 }
+function todoTab_() {
+  var ss = todoSS_(), s = ss.getSheetByName('To-Do');
+  if (!s) {
+    s = ss.insertSheet('To-Do');
+    s.getRange(1, 1, 1, 6).setValues([['ID', 'Tugas', 'Tanggal', 'Selesai', 'Oleh', 'Dibuat']]);
+    s.setFrozenRows(1);
+  }
+  return s;
+}
+function idBersih_(v) { return String(v).replace(/[^\w-]/g, '_').slice(0, 60); }
+function tglStr_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  v = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
+/** Baca semua tugas. Baris yang diisi manual di Sheets tanpa ID/Dibuat dilengkapi di sini. */
+function todoBaca_(s) {
+  var tz = s.getParent().getSpreadsheetTimeZone(), n = s.getLastRow(), hasil = [];
+  if (n < 2) return hasil;
+  var v = s.getRange(2, 1, n - 1, 6).getValues();
+  v.forEach(function (b, i) {
+    var teks = String(b[1] || '').trim();
+    if (!teks) return;
+    var id = String(b[0] || '').trim();
+    if (!id) { id = 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 12); s.getRange(i + 2, 1).setValue(id); }
+    var dibuat = b[5] instanceof Date ? b[5].getTime() : Number(b[5]) || 0;
+    if (!dibuat) { dibuat = Date.now(); s.getRange(i + 2, 6).setValue(new Date(dibuat)); }
+    hasil.push({ r: i + 2, id: idBersih_(id), teks: teks.slice(0, 200), tanggal: tglStr_(b[2], tz),
+                 selesai: b[3] === true || String(b[3]).toUpperCase() === 'TRUE',
+                 oleh: String(b[4] || '').slice(0, 30), dibuat: dibuat });
+  });
+  return hasil;
+}
+function tanpaBaris_(x) { return { id: x.id, teks: x.teks, tanggal: x.tanggal, selesai: x.selesai, oleh: x.oleh, dibuat: x.dibuat }; }
 function todoDaftar_() {
-  return { todo: notaBaca_(todoBerkas_()) };
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try { return { todo: todoBaca_(todoTab_()).map(tanpaBaris_) }; } finally { kunci.releaseLock(); }
 }
 function todoSimpan_(q) {
   var t = q.todo || {};
@@ -254,10 +290,15 @@ function todoSimpan_(q) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
-    var f = todoBerkas_(), daftar = notaBaca_(f), i = -1;
-    daftar.forEach(function (x, n) { if (x.id === bersih.id) i = n; });
-    if (i >= 0) daftar[i] = bersih; else { daftar.push(bersih); if (daftar.length > 2000) daftar.shift(); }
-    f.setContent(JSON.stringify(daftar));
+    var s = todoTab_(), ada = null;
+    todoBaca_(s).forEach(function (x) { if (x.id === bersih.id) ada = x; });
+    if (ada) {
+      s.getRange(ada.r, 2, 1, 4).setValues([[bersih.teks, bersih.tanggal, bersih.selesai, bersih.oleh]]);
+    } else {
+      var n = s.getLastRow(), kolom = n > 1 ? s.getRange(2, 2, n - 1, 1).getValues() : [], r = n + 1;
+      for (var i = 0; i < kolom.length; i++) { if (!String(kolom[i][0]).trim()) { r = i + 2; break; } }
+      s.getRange(r, 1, 1, 6).setValues([[bersih.id, bersih.teks, bersih.tanggal, bersih.selesai, bersih.oleh, new Date(bersih.dibuat)]]);
+    }
     return { todo: bersih };
   } finally { kunci.releaseLock(); }
 }
@@ -265,8 +306,8 @@ function todoHapus_(q) {
   var kunci = LockService.getScriptLock();
   kunci.waitLock(20000);
   try {
-    var f = todoBerkas_(), daftar = notaBaca_(f);
-    f.setContent(JSON.stringify(daftar.filter(function (x) { return x.id !== q.id; })));
+    var s = todoTab_();
+    todoBaca_(s).forEach(function (x) { if (x.id === idBersih_(q.id)) s.getRange(x.r, 1, 1, 6).clearContent(); });
     return {};
   } finally { kunci.releaseLock(); }
 }
@@ -286,6 +327,7 @@ function putuskanSheets() {
   Logger.log('Rekap otomatis dimatikan. Spreadsheet tetap ada di Drive.');
 }
 function spreadsheet_() {
+  try { return todoSS_(); } catch (x) {}
   var id = props_().getProperty('SHEET_ID');
   if (id) { try { var s = SpreadsheetApp.openById(id); if (!DriveApp.getFileById(id).isTrashed()) return s; } catch (x) {} }
   var baru = SpreadsheetApp.create('DOKU27 Reborn - Rekap');
@@ -319,12 +361,6 @@ function rekapOtomatis() {
               n.total, n.bayar === 'belum' ? 'Belum Lunas' : 'Lunas', n.oleh, n.catatan];
     });
     tab_(ss, 'Nota', ['No', 'Tanggal', 'Pelanggan', 'Jenis', 'Rincian', 'Total (Rp)', 'Pembayaran', 'Dicatat Oleh', 'Catatan'], nota);
-    var todo = notaBaca_(todoBerkas_()).map(function (t) {
-      return [t.teks, t.tanggal, t.selesai ? 'Selesai' : 'Belum', t.oleh, wib_(t.dibuat)];
-    });
-    tab_(ss, 'To-Do', ['Tugas', 'Tanggal', 'Status', 'Dibuat Oleh', 'Dibuat Pada'], todo);
-    var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Sheet1'.replace('S', 's')) || ss.getSheetByName('Lembar1');
-    if (awal && ss.getSheets().length > 1) ss.deleteSheet(awal);
   } finally { kunci.releaseLock(); }
 }
 
