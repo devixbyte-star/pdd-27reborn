@@ -126,7 +126,7 @@ async function tautan(paths,progres){
       if(ada)links[p]=URL.createObjectURL(await ada.blob());else kecil.push(p);
     }
     for(let n=0;n<kecil.length;n+=40){
-      const g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar;
+      let g={};try{g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar}catch(e){}
       for(const id in g){const b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[id]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+id,new Response(b)).catch(()=>{})}
     }
     for(const p of perlu){const it=items.find(i=>i.path===p);if(it)links[p]=URL.createObjectURL(await ambilDrive(it,progres))}
@@ -183,7 +183,7 @@ function addFor(d){const i=document.createElement('input');i.type='file';i.accep
 /* ===== tampilan ===== */
 const urut=(a,b)=>b.date.localeCompare(a.date)||b.added-a.added;
 const inMonth=m=>{const k=year+'-'+p2(m+1);return items.filter(i=>i.date.startsWith(k)).sort(urut)};
-const gbr=i=>i.thumb?`<img data-p="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`:`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`;
+const gbr=i=>`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`+(i.thumb?`<img data-p="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`:'');
 const thumb=i=>`<button class="tb${isVid(i)?' vid':''}" data-v="${esc(i.id)}" aria-label="${esc(i.name)}" title="${esc(i.uploader+' • '+i.device)}">${gbr(i)}</button>`;
 const waktu=ms=>{const d=new Date(ms);return d.getDate()+' '+BLN[d.getMonth()].slice(0,3)+', '+p2(d.getHours())+':'+p2(d.getMinutes())};
 function aktivitas(){
@@ -223,9 +223,12 @@ function render(){
   }
   tick();isiGambar();
 }
-async function isiGambar(){
-  const els=[...document.querySelectorAll('#app img[data-p]')];if(!els.length)return;
+let gbTimer=0;
+async function isiGambar(coba=0){
+  clearTimeout(gbTimer);
+  const els=[...document.querySelectorAll('#app img[data-p]:not([src])')];if(!els.length)return;
   try{const u=await tautan(els.map(e=>e.dataset.p));els.forEach(e=>{const s=u(e.dataset.p);if(s)e.src=s})}catch(e){}
+  if(coba<3&&document.querySelector('#app img[data-p]:not([src])'))gbTimer=setTimeout(()=>isiGambar(coba+1),4000*(coba+1));
 }
 function upPanel(){
   const z=$('#upz');if(z.innerHTML){z.innerHTML='';return}
