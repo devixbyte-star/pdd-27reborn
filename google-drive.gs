@@ -18,7 +18,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sheets-1', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
+  return balas_({ ok: true, versi: 'sambung-1', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: !!p.getProperty('SHEET_ID') });
 }
 
@@ -30,7 +30,8 @@ function doPost(e) {
     var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
                  ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_,
                  notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_,
-                 todoDaftar: todoDaftar_, todoSimpan: todoSimpan_, todoHapus: todoHapus_ }[q.aksi];
+                 todoDaftar: todoDaftar_, todoSimpan: todoSimpan_, todoHapus: todoHapus_,
+                 driveSambung: driveSambung_, sheetsSambung: sheetsSambung_ }[q.aksi];
     if (!aksi) throw new Error('Perintah tidak dikenal');
     var h = aksi(q); h.ok = true;
     return balas_(h);
@@ -325,4 +326,17 @@ function rekapOtomatis() {
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Sheet1'.replace('S', 's')) || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1) ss.deleteSheet(awal);
   } finally { kunci.releaseLock(); }
+}
+
+/* ---------- tombol "Hubungkan" di aplikasi ---------- */
+function driveSambung_() {
+  var f = akar_();
+  return { url: 'https://drive.google.com/drive/folders/' + f.getId() };
+}
+function sheetsSambung_() {
+  var ss = spreadsheet_();
+  var ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'rekapOtomatis'; });
+  if (!ada) ScriptApp.newTrigger('rekapOtomatis').timeBased().everyMinutes(5).create();
+  rekapOtomatis();
+  return { url: ss.getUrl() };
 }

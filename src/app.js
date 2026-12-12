@@ -201,7 +201,7 @@ function render(){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
       h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan Ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${sampul?gbr(sampul):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
     }
-    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?`<a class="btn te" target="_blank" rel="noopener" href="${esc(C.folder||'https://drive.google.com/drive/search?q=Dokumentasi%2027')}">📁 Buka Google Drive</a><a class="btn or" target="_blank" rel="noopener" href="${esc(C.sheet||'https://drive.google.com/drive/search?q=DOKU27%20Reborn%20-%20Rekap')}">📊 Buka Google Sheets</a>`:''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
+    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?tautan():''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
   }else{
     const L=inMonth(month),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
     const first=new Date(year,month,1).getDay(),total=new Date(year,month+1,0).getDate();
@@ -293,7 +293,12 @@ async function bukaArsip(){
 }
 const catat=()=>{if(SIAP&&S&&S.ingat)simpan.set('pdd-daftar',items)};
 let terakhir=0;
-function keluar(){simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function tautan(){
+  const t=simpan.get('pdd-tautan')||{};
+  const b=(k,nama,cls)=>t[k]?`<a class="btn ${cls}" target="_blank" rel="noopener" href="${esc(t[k])}">✅ ${nama} Terhubung • Buka</a>`:`<button class="btn ${cls}" data-sambung="${k}">🔗 Hubungkan ${nama}</button>`;
+  return b('drive','Google Drive','te')+b('sheets','Google Sheets','or');
+}
+function keluar(){simpan.set('pdd-tautan',null);simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   if(!await cekNama($('#nama').value))return $('#lerr').textContent='Nama samaran salah.';
@@ -507,6 +512,11 @@ document.addEventListener('click',async e=>{
   else if(d.close)tutup();
   else if(d.keluar)keluar();
   else if(d.nota)bukaNota();
+  else if(d.sambung){
+    const k=d.sambung,nama=k==='drive'?'Google Drive':'Google Sheets';t.disabled=true;t.textContent='Menghubungkan…';
+    try{const j=await drive(k==='drive'?'driveSambung':'sheetsSambung');const m=simpan.get('pdd-tautan')||{};m[k]=j.url;simpan.set('pdd-tautan',m);toast(nama+' terhubung');render()}
+    catch(x){t.disabled=false;t.textContent='🔗 Hubungkan '+nama;alert('Gagal menghubungkan '+nama+': '+x.message+(k==='sheets'?'\n\nPemilik akun perlu menjalankan fungsi sambungkanSheets sekali di Apps Script untuk memberi izin, lalu Deploy versi baru.':''))}
+  }
   else if(d.todo)bukaTodo();
   else if(d.tback){tampil='arsip';render();scrollTo(0,0)}
   else if(d.tcek)ubahTodo(d.tcek,x=>{x.selesai=!x.selesai});
