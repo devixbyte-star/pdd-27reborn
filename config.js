@@ -1,7 +1,7 @@
 window.PDD = {
   // Tempel alamat Web App Google Apps Script (berakhiran /exec). Lihat PANDUAN.md.
   // Kata sandi TIDAK ditulis di sini.
-  drive: "https://script.google.com/macros/s/AKfycbykuw-_yMHzUgzmAYAD_cxsmwEHU_800f4Yc-pDYBpFc9ARIaYEK5bWjlVx5QMbEEWk/exec",
+  drive: "https://script.google.com/macros/s/AKfycbwA_lSREumT_PnU0HdcXzzMmvsFNDpvHrvX_-iqKh1pKo1ZSjs0hRj9o_x5bAFENne8/exec",
   // SANDI DINONAKTIFKAN SEMENTARA: selama baris ini ada, siapa pun yang membuka link bisa masuk dengan nama saja.
   // Untuk mengaktifkan sandi lagi, hapus baris ini (dan ganti SANDI di Script properties).
   sandiOtomatis: "dokumentasi27rwa",
