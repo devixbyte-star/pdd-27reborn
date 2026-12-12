@@ -57,6 +57,12 @@ function pastikanToken(){
   if(!tokenP)tokenP=drive('masuk',{sandi:C.sandiOtomatis}).then(j=>{S.token=j.token;if(S.ingat)ingat()}).finally(()=>{tokenP=null});
   return tokenP;
 }
+async function infoSkrip(){
+  const ujung='…'+C.drive.slice(-12);
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);const j=await(await fetch(C.drive,{signal:ac.signal})).json();clearTimeout(tm);
+    return `skrip berversi "${j.versi||'lama'}", sandiTerisi=${j.sandiTerisi}. Alamat skrip yang dipakai aplikasi: ${ujung}.`+(String(j.versi||'').indexOf('sambung-3')!==0?' Versi ini BUKAN yang terbaru: tempel kode siap pakai versi 3 lalu Deploy versi baru.':' Versi sudah terbaru tetapi sandi tetap ditolak: kirim pesan ini ke pembuat aplikasi.');
+  }catch(x){return `halaman pemeriksaan skrip tidak bisa dibuka (kode lama atau akses bukan "Siapa saja"). Alamat skrip yang dipakai aplikasi: ${ujung}.`}
+}
 async function drive(aksi,data={}){
   if(aksi!=='masuk'&&C.sandiOtomatis&&S&&!S.token)await pastikanToken();
   let j,err;
@@ -73,7 +79,7 @@ async function drive(aksi,data={}){
     }
   }
   if(err)throw new Error('koneksi ke Drive gagal');
-  if(!j.ok){if(j.kode===401)keluar();const e=new Error(aksi==='masuk'&&C.sandiOtomatis&&j.kode===400?'Kata sandi di skrip Google (SANDI) belum sama dengan yang dipakai aplikasi. Perbaiki di Script properties.':j.pesan||'Drive menolak');e.status=j.kode;throw e}
+  if(!j.ok){if(j.kode===401)keluar();const e=new Error(aksi==='masuk'&&C.sandiOtomatis&&j.kode===400?'Kata sandi di skrip Google ditolak.\n\nPemeriksaan: '+await infoSkrip():j.pesan||'Drive menolak');e.status=j.kode;throw e}
   return j;
 }
 const keB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(blob)});
