@@ -111,6 +111,15 @@ async function ambilDaftar(){
   }
   return Promise.all(semua.map(async i=>({...i,name:await bukaTeks(i.name),uploader:await bukaTeks(i.uploader)})));
 }
+let tanpaAmbilGambar=false;const tanpaGambar=new Set(),sedangBuat=new Set();
+async function buatKecilUlang(it){
+  if(sedangBuat.has(it.id))return null;sedangBuat.add(it.id);
+  try{
+    const t=await kecil(await ambilDrive(it),it.type);if(!t)return null;
+    try{it.thumb=(await drive('kecil',{id:it.id,data:await keB64(t)})).thumb}catch(e){}
+    return t;
+  }catch(e){return null}finally{sedangBuat.delete(it.id)}
+}
 async function tautan(paths,progres){
   const perlu=[...new Set(paths)].filter(p=>p&&!links[p]);
   if(!SIAP){
@@ -120,23 +129,32 @@ async function tautan(paths,progres){
     }));
   }else{
     let simpanan=null;if(S.ingat){try{simpanan=await caches.open('pdd-kecil')}catch(e){}}
-    const kecil=[];
-    const langsung=[];
+    const simpanLink=(p,b)=>{links[p]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+p,new Response(b)).catch(()=>{})};
+    const kecilIds=[],langsung=[];
     for(const p of perlu.filter(p=>p.startsWith('g:')||items.some(i=>i.thumb===p))){
       const ada=simpanan&&await simpanan.match('_kecil/'+p);
-      if(ada)links[p]=URL.createObjectURL(await ada.blob());else if(p.startsWith('g:'))langsung.push(p);else kecil.push(p);
+      if(ada)links[p]=URL.createObjectURL(await ada.blob());else if(p.startsWith('g:'))langsung.push(p);else kecilIds.push(p);
     }
-    for(let n=0;n<kecil.length;n+=40){
-      let g={};try{g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar}catch(e){}
-      for(const id in g){const b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[id]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+id,new Response(b)).catch(()=>{})}
+    // 1. gambar kecil yang tersimpan di Drive
+    for(let n=0;n<kecilIds.length;n+=40){
+      let g={};try{g=(await drive('ambilKecil',{ids:kecilIds.slice(n,n+40)})).gambar}catch(e){}
+      for(const id in g)simpanLink(id,new Blob([dariB64(g[id])],{type:'image/jpeg'}));
     }
-    // gambar kecil buatan aplikasi tidak ada atau gagal diambil: pakai gambar langsung dari Drive
-    for(const p of kecil)if(!links[p]){const it=items.find(i=>i.thumb===p);if(it)langsung.push(p)}
-    for(let n=0;n<langsung.length;n+=12){
-      const bagian=langsung.slice(n,n+12),peta={};
-      bagian.forEach(p=>{const it=p.startsWith('g:')?items.find(i=>i.id===p.slice(2)):items.find(i=>i.thumb===p);if(it)peta[it.id]=p});
-      let g={};try{g=(await drive('ambilGambar',{ids:Object.keys(peta)})).gambar}catch(e){}
-      for(const id in g){const p=peta[id],b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[p]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+p,new Response(b)).catch(()=>{})}
+    for(const p of kecilIds)if(!links[p])langsung.push(p);
+    const itemDari=p=>p.startsWith('g:')?items.find(i=>i.id===p.slice(2)):items.find(i=>i.thumb===p);
+    // 2. gambar langsung dari Drive (perlu skrip terbaru)
+    if(!tanpaAmbilGambar)for(let n=0;n<langsung.length;n+=12){
+      const peta={};langsung.slice(n,n+12).forEach(p=>{const it=itemDari(p);if(it)peta[it.id]=p});
+      let g={};try{g=(await drive('ambilGambar',{ids:Object.keys(peta)})).gambar}catch(e){if(/tidak dikenal/i.test(e.message)){tanpaAmbilGambar=true;break}}
+      for(const id in g)simpanLink(peta[id],new Blob([dariB64(g[id])],{type:'image/jpeg'}));
+    }
+    // 3. foto yang masih kosong: buat gambar kecil dari fotonya, simpan ke Drive supaya semua perangkat ikut
+    let dibuat=0;
+    for(const p of langsung){
+      if(links[p])continue;const it=itemDari(p);
+      if(!it||isVid(it)||it.size>12*1048576){tanpaGambar.add(p);continue}
+      if(dibuat>=4)break;dibuat++;
+      const t=await buatKecilUlang(it);if(t)simpanLink(p,t);else tanpaGambar.add(p);
     }
     for(const p of perlu){const it=items.find(i=>i.path===p);if(it)links[p]=URL.createObjectURL(await ambilDrive(it,progres))}
   }
@@ -192,7 +210,7 @@ function addFor(d){const i=document.createElement('input');i.type='file';i.accep
 /* ===== tampilan ===== */
 const urut=(a,b)=>b.date.localeCompare(a.date)||b.added-a.added;
 const inMonth=m=>{const k=year+'-'+p2(m+1);return items.filter(i=>i.date.startsWith(k)).sort(urut)};
-const gbr=i=>`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`+`<img data-p="${esc(i.thumb||'g:'+i.id)}" alt="" loading="lazy" decoding="async">`;
+const gbr=i=>SIAP?`<img data-p="${esc(i.thumb||'g:'+i.id)}" alt="" loading="lazy" decoding="async">`:(i.thumb?`<img data-p="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`:`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`);
 const thumb=i=>`<button class="tb${isVid(i)?' vid':''}" data-v="${esc(i.id)}" aria-label="${esc(i.name)}" title="${esc(i.uploader+' • '+i.device)}">${gbr(i)}</button>`;
 const waktu=ms=>{const d=new Date(ms);return d.getDate()+' '+BLN[d.getMonth()].slice(0,3)+', '+p2(d.getHours())+':'+p2(d.getMinutes())};
 function aktivitas(){
@@ -213,7 +231,7 @@ function render(){
     <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">📝 To-Do List'+(td?' ('+td+')':'')+'</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
     ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
-      const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
+      const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb)||L.find(i=>!isVid(i));
       h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan Ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${sampul?gbr(sampul):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
     }
     app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?tombolHubung():''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
@@ -235,9 +253,10 @@ function render(){
 let gbTimer=0;
 async function isiGambar(coba=0){
   clearTimeout(gbTimer);
-  const els=[...document.querySelectorAll('#app img[data-p]:not([src])')];if(!els.length)return;
-  try{const u=await tautan(els.map(e=>e.dataset.p));els.forEach(e=>{const s=u(e.dataset.p);if(s)e.src=s})}catch(e){}
-  if(coba<3&&document.querySelector('#app img[data-p]:not([src])'))gbTimer=setTimeout(()=>isiGambar(coba+1),4000*(coba+1));
+  const sisa=()=>[...document.querySelectorAll('#app img[data-p]:not([src])')].filter(e=>{if(tanpaGambar.has(e.dataset.p)){e.remove();return false}return true});
+  const els=sisa();if(!els.length)return;
+  try{const u=await tautan(els.map(e=>e.dataset.p));els.forEach(e=>{const g=u(e.dataset.p);if(g)e.src=g})}catch(e){}
+  if(coba<12&&sisa().length)gbTimer=setTimeout(()=>isiGambar(coba+1),coba<2?4000:1500);
 }
 function upPanel(){
   const z=$('#upz');if(z.innerHTML){z.innerHTML='';return}
