@@ -198,7 +198,7 @@ async function unggah(files,dateFor){
     }catch(e){gagal.push(f.name+' ('+(e.message==='koneksi ke Drive gagal'?'koneksi terputus, coba lagi':e.message)+')')}
   }
   sibuk=false;bar.style.display='none';
-  if(ok){year=+last.slice(0,4);month=+last.slice(5,7)-1}
+  if(ok){year=+last.slice(0,4);month=+last.slice(5,7)-1;kat=isVid(items[0])?'video':'foto';simpan.set('pdd-kat',kat)}
   render();
   const baris=ok&&document.getElementById('d-'+last);
   if(baris){baris.scrollIntoView({block:'center'});baris.classList.add('kilat')}
@@ -208,6 +208,7 @@ async function unggah(files,dateFor){
 function addFor(d){const i=document.createElement('input');i.type='file';i.accept='image/*,video/*';i.multiple=true;i.onchange=()=>unggah(i.files,()=>d);addFor.el=i;i.click()}
 
 /* ===== tampilan ===== */
+let kat=simpan.get('pdd-kat')==='video'?'video':'foto';
 const urut=(a,b)=>b.date.localeCompare(a.date)||b.added-a.added;
 const inMonth=m=>{const k=year+'-'+p2(m+1);return items.filter(i=>i.date.startsWith(k)).sort(urut)};
 const gbr=i=>SIAP?`<img data-p="${esc(i.thumb||'g:'+i.id)}" alt="" loading="lazy" decoding="async">`:(i.thumb?`<img data-p="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`:`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`);
@@ -236,17 +237,17 @@ function render(){
     }
     app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?tombolHubung():''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
   }else{
-    const L=inMonth(month),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
+    const semua=inMonth(month),nV=semua.filter(isVid).length,nF=semua.length-nV,L=semua.filter(i=>(kat==='video')===isVid(i)),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
     const first=new Date(year,month,1).getDay(),total=new Date(year,month+1,0).getDate();
     let cal='<div class="cal">'+HARI.map((n,i)=>`<span class="${i?'':'sun'}">${n.slice(0,3)}</span>`).join('')+'<span></span>'.repeat(first),list='';
     for(let n=1;n<=total;n++){
       const d=year+'-'+p2(month+1)+'-'+p2(n),w=(first+n-1)%7,F=by[d]||[],cls=(F.length?' has':'')+(d===today?' today':'')+(w?'':' sun');
       cal+=`<button class="${cls}" data-go="${d}" aria-label="${HARI[w]}, ${n} ${BLN[month]}">${n}${F.length?`<em>${F.length}</em>`:''}</button>`;
-      list+=`<div class="row${d===today?' today':''}" id="d-${d}"><div class="dno ${w?'':'sun'}">${n}</div><div><b class="${w?'':'sun'}">${HARI[w]}</b>${d===today?' • Hari Ini':''}<br><small>${n} ${BLN[month]} ${year}${F.length?' • '+F.length+' file':''}</small>${F.length?'<div class="th">'+F.map(thumb).join('')+'</div>':''}</div><button class="add" data-add="${d}" aria-label="Unggah untuk ${n} ${BLN[month]}">＋</button></div>`;
+      list+=`<div class="row${d===today?' today':''}" id="d-${d}"><div class="dno ${w?'':'sun'}">${n}</div><div><b class="${w?'':'sun'}">${HARI[w]}</b>${d===today?' • Hari Ini':''}<br><small>${n} ${BLN[month]} ${year}${F.length?' • '+F.length+(kat==='video'?' video':' foto'):''}</small>${F.length?'<div class="th">'+F.map(thumb).join('')+'</div>':''}</div><button class="add" data-add="${d}" aria-label="Unggah untuk ${n} ${BLN[month]}">＋</button></div>`;
     }
     app.innerHTML=`<div class="top"><button class="btn" data-back="1">← Kembali</button><span class="mini" id="hdr"></span></div>
     <h2 style="margin:14px 0 0"><span class="blk b2">${BLN[month]} ${year}</span></h2>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah</button><button class="btn pu" data-zip="1">⬇ Unduh Rekap Bulanan (ZIP)</button></div><div id="upz"></div>${cal}</div>${list}`;
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah</button><button class="btn pu" data-zip="1">⬇ Unduh Rekap Bulanan (ZIP)</button></div><div id="upz"></div><div class="kat" role="group" aria-label="Kategori"><button data-kat="foto" class="${kat==='foto'?'on':''}" aria-pressed="${kat==='foto'}">Foto <b>${nF}</b></button><button data-kat="video" class="${kat==='video'?'on':''}" aria-pressed="${kat==='video'}">Video <b>${nV}</b></button></div>${cal}</div>${list}`;
   }
   tick();isiGambar();
 }
@@ -549,6 +550,7 @@ document.addEventListener('click',async e=>{
   else if(d.close)tutup();
   else if(d.keluar)keluar();
   else if(d.nota)bukaNota();
+  else if(d.kat){kat=d.kat==='video'?'video':'foto';simpan.set('pdd-kat',kat);render()}
   else if(d.sambung){
     const k=d.sambung,nama=k==='drive'?'Google Drive':'Google Sheets';t.disabled=true;t.textContent='Menghubungkan…';
     try{const j=await drive(k==='drive'?'driveSambung':'sheetsSambung');const m=simpan.get('pdd-tautan')||{};m[k]=j.url;simpan.set('pdd-tautan',m);toast(nama+' terhubung');render()}
