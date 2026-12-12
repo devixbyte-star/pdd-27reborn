@@ -93,3 +93,14 @@ Tempel kode terbaru, simpan, lalu jalankan fungsi `sambungkanSheets` sekali dari
 ## To-Do tersambung ke Google Sheets
 
 To-Do List aplikasi kini tersimpan di tab "To-Do" pada spreadsheet "DK 27S" (ID spreadsheet ada di `SHEET_TODO_BAWAAN` dalam skrip, atau Script property `TODO_SHEET_ID`). Akun pemilik skrip harus punya akses edit ke spreadsheet itu. Tugas yang ditulis langsung di Sheets muncul di aplikasi dalam sekitar 1 menit. Jangan mengubah urutan kolom atau nama tab.
+
+## Login dengan kata sandi bersama
+
+Halaman masuk meminta **nama samaran** dan **kata sandi**. Satu kata sandi yang sama dipakai semua anggota tim. Kata sandi diperiksa oleh skrip Google (di server), tidak ditulis di GitHub atau di berkas aplikasi.
+
+Mengatur atau mengganti kata sandi:
+1. Buka proyek Apps Script, lalu di bagian paling atas kode cari baris `var SANDI_BAWAAN = '';`.
+2. Ketik kata sandi baru di antara tanda kutip, misalnya `var SANDI_BAWAAN = 'sandi-baru-anda';`, lalu simpan.
+3. **Deploy → Kelola deployment → ✏️ → Versi baru → Deploy.**
+
+Sesi yang sudah masuk menjadi tidak sah setelah sandi diganti, jadi semua anggota diminta masuk lagi. Pilih sandi yang panjang dan jangan membagikan isi skrip. Setelah 30 kali salah dalam 10 menit, skrip menolak percobaan berikutnya sampai waktunya lewat (atau jalankan fungsi `bukaKunci`).

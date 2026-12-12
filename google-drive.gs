@@ -1,7 +1,10 @@
 /**
  * DOKU27 Reborn - penyimpanan Google Drive. Tempel di script.google.com (lihat PANDUAN.md).
- * Kata sandi TIDAK ditulis di sini: isi di Project Settings > Script properties > SANDI.
+ * KATA SANDI: ketik di antara tanda kutip pada baris SANDI_BAWAAN di bawah ini (satu sandi untuk semua pengguna).
+ * Cara lain: isi Project Settings > Script properties > SANDI. Jangan menyebarkan isi skrip ini.
  */
+var SANDI_BAWAAN = '';
+var FOLDER_BAWAAN = '1OOzxQ_ZijzPXgwg_CMi-IMDrP-4LJUwI';
 var FOLDER = 'DOKU27 Reborn - Dokumentasi 27';
 var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var API = 'https://www.googleapis.com/drive/v3/files';
@@ -9,7 +12,7 @@ var MAKS = 500 * 1024 * 1024;
 
 /** Jalankan sekali dari editor untuk memberi izin dan membuat folder. */
 function siapkan() {
-  if (!props_().getProperty('SANDI')) throw new Error('Isi dulu Script property bernama SANDI');
+  if (!sandi_()) throw new Error('Isi dulu kata sandi: ketik di baris SANDI_BAWAAN paling atas, atau Script property SANDI');
   var f = akar_();
   panggil_(API + '?pageSize=1');
   Logger.log('Siap. Folder: ' + f.getUrl());
@@ -18,7 +21,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-2', sandiTerisi: !!p.getProperty('SANDI'), folderTerisi: !!p.getProperty('FOLDER_ID'),
+  return balas_({ ok: true, versi: 'sambung-4', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
@@ -42,15 +45,16 @@ function doPost(e) {
 
 function balas_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function props_() { return PropertiesService.getScriptProperties(); }
+function sandi_() { return SANDI_BAWAAN || props_().getProperty('SANDI') || ''; }
 
 /* ---------- masuk ---------- */
 function tanda_(teks) {
-  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(teks, 'pdd|' + props_().getProperty('SANDI')));
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(teks, 'pdd|' + sandi_()));
 }
 function masuk_(sandi) {
   var c = CacheService.getScriptCache(), gagal = Number(c.get('gagal') || 0);
-  var benar = props_().getProperty('SANDI');
-  if (!benar) return { ok: false, kode: 400, pesan: 'SANDI belum diisi di Script properties' };
+  var benar = sandi_();
+  if (!benar) return { ok: false, kode: 400, pesan: 'Kata sandi belum diatur di skrip Google' };
   if (sandi !== benar) {
     if (gagal >= 30) return { ok: false, kode: 429, pesan: 'Terlalu banyak percobaan. Tunggu 10 menit.' };
     c.put('gagal', String(gagal + 1), 600);
@@ -73,7 +77,7 @@ function sub_(induk, nama) {
   return it.hasNext() ? it.next() : induk.createFolder(nama);
 }
 function akar_() {
-  var id = props_().getProperty('FOLDER_ID');
+  var id = props_().getProperty('FOLDER_ID') || FOLDER_BAWAAN;
   if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
   var baru = sub_(DriveApp.getRootFolder(), FOLDER);
   props_().setProperty('FOLDER_ID', baru.getId());

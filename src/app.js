@@ -207,7 +207,7 @@ function render(){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb);
       h+=`<button class="fold" data-m="${m}">${cur?'<span class="now" style="z-index:1">Bulan Ini</span>':''}<div class="cov" style="--c:${WARNA[m%4]}">${sampul?gbr(sampul):`<span class="num">${p2(m+1)}</span>`}</div><div class="nm">${BLN[m]}<small>${L.length-v} foto • ${v} video</small></div></button>`;
     }
-    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?tautan():''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
+    app.innerHTML=h+'</div>'+aktivitas()+`<div class="bar">${SIAP?tombolHubung():''}<a class="btn pu" href="pasang.html">📲 Pasang Aplikasi / Unduh APK</a><button class="btn" data-keluar="1">Keluar</button></div>`;
   }else{
     const L=inMonth(month),by={};L.forEach(i=>(by[i.date]=by[i.date]||[]).push(i));
     const first=new Date(year,month,1).getDay(),total=new Date(year,month+1,0).getDate();
@@ -299,7 +299,7 @@ async function bukaArsip(){
 }
 const catat=()=>{if(SIAP&&S&&S.ingat)simpan.set('pdd-daftar',items)};
 let terakhir=0;
-function tautan(){
+function tombolHubung(){
   const t=simpan.get('pdd-tautan')||{};
   const b=(k,nama,cls)=>t[k]?`<a class="btn ${cls}" target="_blank" rel="noopener" href="${esc(t[k])}">✅ ${nama} Terhubung • Buka</a>`:`<button class="btn ${cls}" data-sambung="${k}">🔗 Hubungkan ${nama}</button>`;
   return b('drive','Google Drive','te')+b('sheets','Google Sheets','or');
