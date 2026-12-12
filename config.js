@@ -1,7 +1,7 @@
 window.PDD = {
   // Tempel alamat Web App Google Apps Script (berakhiran /exec). Lihat PANDUAN.md.
   // Kata sandi TIDAK ditulis di sini.
-  drive: "https://script.google.com/macros/s/AKfycbyzWI49CG5-7LdUOl5hJoxXjwxL9XMgnSHPwgK4N9rVvrdreO0BWHJq4BbE-XX7TJUI/exec",
+  drive: "https://script.google.com/macros/s/AKfycbykuw-_yMHzUgzmAYAD_cxsmwEHU_800f4Yc-pDYBpFc9ARIaYEK5bWjlVx5QMbEEWk/exec",
   // SANDI DINONAKTIFKAN SEMENTARA: selama baris ini ada, siapa pun yang membuka link bisa masuk dengan nama saja.
   // Untuk mengaktifkan sandi lagi, hapus baris ini (dan ganti SANDI di Script properties).
   sandiOtomatis: "dokumentasi27rwa",
@@ -10,7 +10,7 @@ window.PDD = {
   // Folder Drive untuk tombol "Buka Google Drive" (hanya pemilik yang bisa membukanya)
   // Tautan spreadsheet rekap (opsional). Kosong = dicari otomatis di Drive akun yang masuk.
   sheet: "",
-  folder: "https://drive.google.com/drive/folders/1MVvN5jJfslI5N3dxClfXue5SeDzfpAQy",
+  folder: "https://drive.google.com/drive/folders/1OOzxQ_ZijzPXgwg_CMi-IMDrP-4LJUwI",
   // Nama file APK di folder ini, atau tautan unduhan lengkap (https://...)
   apk: "PDD-Arsip.apk"
 };
