@@ -21,7 +21,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-4', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
+  return balas_({ ok: true, versi: 'sambung-5', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
@@ -31,7 +31,7 @@ function doPost(e) {
     if (q.aksi === 'masuk') return balas_(masuk_(q.sandi));
     if (!sah_(q.token)) return balas_({ ok: false, kode: 401, pesan: 'Sesi berakhir' });
     var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
-                 ambilKecil: ambilKecil_, ambil: ambil_, hapus: hapus_,
+                 ambilKecil: ambilKecil_, ambilGambar: ambilGambar_, ambil: ambil_, hapus: hapus_,
                  notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_,
                  todoDaftar: todoDaftar_, todoSimpan: todoSimpan_, todoHapus: todoHapus_,
                  driveSambung: driveSambung_, sheetsSambung: sheetsSambung_ }[q.aksi];
@@ -167,6 +167,23 @@ function ambilKecil_(q) {
     try {
       var f = DriveApp.getFileById(id), p = f.getParents();
       if (p.hasNext() && p.next().getId() === induk) hasil[id] = Utilities.base64Encode(f.getBlob().getBytes());
+    } catch (x) {}
+  });
+  return { gambar: hasil };
+}
+/** Gambar langsung dari Drive (miniatur bawaan Drive, atau fotonya sendiri bila kecil). Untuk file tanpa gambar kecil buatan aplikasi. */
+function ambilGambar_(q) {
+  var hasil = {};
+  (q.ids || []).slice(0, 12).forEach(function (id) {
+    try {
+      if (!/^[\w-]+$/.test(String(id))) return;
+      var f = JSON.parse(panggil_(API + '/' + id + '?fields=id,size,mimeType,trashed,appProperties,thumbnailLink').getContentText());
+      if (f.trashed || !f.appProperties || f.appProperties.pdd !== '1') return;
+      var r = null;
+      if (f.thumbnailLink) { try { r = panggil_(String(f.thumbnailLink).replace(/=s\d+$/, '=s320')); } catch (x) { r = null; } }
+      if (!r && /^image\//.test(f.mimeType) && Number(f.size) > 0 && Number(f.size) <= 4 * 1024 * 1024)
+        r = panggil_(API + '/' + id + '?alt=media', { headers: { Range: 'bytes=0-' + (Number(f.size) - 1) } });
+      if (r) hasil[id] = Utilities.base64Encode(r.getContent());
     } catch (x) {}
   });
   return { gambar: hasil };

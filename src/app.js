@@ -66,7 +66,7 @@ async function infoSkrip(){
 async function drive(aksi,data={}){
   if(aksi!=='masuk'&&C.sandiOtomatis&&S&&!S.token)await pastikanToken();
   let j,err;
-  const ulang=['masuk','daftar','notaDaftar','todoDaftar','todoSimpan','todoHapus','ambilKecil','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
+  const ulang=['masuk','daftar','notaDaftar','todoDaftar','todoSimpan','todoHapus','ambilKecil','ambilGambar','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
   for(let n=1;n<=ulang;n++){
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),aksi==='masuk'||aksi==='daftar'?40000:90000);
     try{
@@ -121,13 +121,22 @@ async function tautan(paths,progres){
   }else{
     let simpanan=null;if(S.ingat){try{simpanan=await caches.open('pdd-kecil')}catch(e){}}
     const kecil=[];
-    for(const p of perlu.filter(p=>items.some(i=>i.thumb===p))){
+    const langsung=[];
+    for(const p of perlu.filter(p=>p.startsWith('g:')||items.some(i=>i.thumb===p))){
       const ada=simpanan&&await simpanan.match('_kecil/'+p);
-      if(ada)links[p]=URL.createObjectURL(await ada.blob());else kecil.push(p);
+      if(ada)links[p]=URL.createObjectURL(await ada.blob());else if(p.startsWith('g:'))langsung.push(p);else kecil.push(p);
     }
     for(let n=0;n<kecil.length;n+=40){
       let g={};try{g=(await drive('ambilKecil',{ids:kecil.slice(n,n+40)})).gambar}catch(e){}
       for(const id in g){const b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[id]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+id,new Response(b)).catch(()=>{})}
+    }
+    // gambar kecil buatan aplikasi tidak ada atau gagal diambil: pakai gambar langsung dari Drive
+    for(const p of kecil)if(!links[p]){const it=items.find(i=>i.thumb===p);if(it)langsung.push(p)}
+    for(let n=0;n<langsung.length;n+=12){
+      const bagian=langsung.slice(n,n+12),peta={};
+      bagian.forEach(p=>{const it=p.startsWith('g:')?items.find(i=>i.id===p.slice(2)):items.find(i=>i.thumb===p);if(it)peta[it.id]=p});
+      let g={};try{g=(await drive('ambilGambar',{ids:Object.keys(peta)})).gambar}catch(e){}
+      for(const id in g){const p=peta[id],b=new Blob([dariB64(g[id])],{type:'image/jpeg'});links[p]=URL.createObjectURL(b);if(simpanan)simpanan.put('_kecil/'+p,new Response(b)).catch(()=>{})}
     }
     for(const p of perlu){const it=items.find(i=>i.path===p);if(it)links[p]=URL.createObjectURL(await ambilDrive(it,progres))}
   }
@@ -183,7 +192,7 @@ function addFor(d){const i=document.createElement('input');i.type='file';i.accep
 /* ===== tampilan ===== */
 const urut=(a,b)=>b.date.localeCompare(a.date)||b.added-a.added;
 const inMonth=m=>{const k=year+'-'+p2(m+1);return items.filter(i=>i.date.startsWith(k)).sort(urut)};
-const gbr=i=>`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`+(i.thumb?`<img data-p="${esc(i.thumb)}" alt="" loading="lazy" decoding="async">`:'');
+const gbr=i=>`<span class="ikon">${isVid(i)?'🎬':'🖼️'}</span>`+`<img data-p="${esc(i.thumb||'g:'+i.id)}" alt="" loading="lazy" decoding="async">`;
 const thumb=i=>`<button class="tb${isVid(i)?' vid':''}" data-v="${esc(i.id)}" aria-label="${esc(i.name)}" title="${esc(i.uploader+' • '+i.device)}">${gbr(i)}</button>`;
 const waktu=ms=>{const d=new Date(ms);return d.getDate()+' '+BLN[d.getMonth()].slice(0,3)+', '+p2(d.getHours())+':'+p2(d.getMinutes())};
 function aktivitas(){
