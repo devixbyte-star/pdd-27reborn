@@ -439,7 +439,7 @@ function renderNota(){
   app.innerHTML=atas+`<h2 style="margin:14px 0 0"><span class="blk b2">Nota Penjualan</span></h2>
     <div class="yr"><button data-nbln="-1" aria-label="Bulan sebelumnya">‹</button><b class="blk b3" style="font-size:1.1rem">${BLN[+notaBulan.slice(5)-1]} ${notaBulan.slice(0,4)}</b><button data-nbln="1" aria-label="Bulan berikutnya">›</button></div>
     <div class="stats big2"><div><b>${rp(lunas)}</b>Sudah Diterima</div><div><b>${rp(belum)}</b>Belum Lunas</div></div>
-    <div class="stats"><div><b>${L.length}</b>Nota</div><div><b>${rp(jasa)}</b>Jasa</div><div><b>${rp(mandiri)}</b>Kemandirian</div></div>
+    <div class="stats"><div><b>${L.length}</b>Nota</div><div><b>${rp(jasa)}</b>Dari Jasa</div><div><b>${rp(mandiri+jasa)}</b>Kemandirian<small style="display:block;font-weight:600">(jasa + hasil kemandirian)</small></div></div>
     <div class="bar"><button class="btn" data-nbaru="1">＋ Buat Nota Baru</button></div>
     ${L.length?L.map(x=>`<button class="nrow" data-nbuka="${esc(x.id)}"><span class="dno">${x.tanggal.slice(8)}</span><span class="isi"><b>${esc(x.pelanggan||'Umum')}</b><small>${noNota(x)} • ${esc(KAT[x.kategori])}</small></span><span class="hrg">${rp(x.total)}<small class="${x.bayar==='lunas'?'lns':'bl'}">${x.bayar==='lunas'?'Lunas':'Belum Lunas'}</small></span></button>`).join(''):'<div class="empty">Belum ada nota di bulan ini.</div>'}`;
   tick();
