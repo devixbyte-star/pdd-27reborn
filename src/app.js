@@ -26,6 +26,12 @@ const Suara=(()=>{
     masuk(){if(!hidup||!pasang())return;[523,659,784,1047].forEach((f,i)=>nada(f,i*.09,.28,'triangle',.08))},
     ok(){if(!hidup||!pasang())return;nada(784,0,.1,'triangle',.07);nada(1175,.08,.16,'sine',.06)},
     nyala(){return hidup},
+    sapa(nama){
+      if(!hidup)return;api.masuk();
+      try{const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance)return;
+        setTimeout(()=>{try{ss.cancel();const u=new SpeechSynthesisUtterance('Selamat datang, '+nama+', di Doku dua tujuh Reborn.');u.lang='id-ID';u.rate=.95;u.pitch=1.05;
+          const v=ss.getVoices().find(x=>/^id/i.test(x.lang));if(v)u.voice=v;ss.speak(u)}catch(e){}},650)}catch(e){}
+    },
     ganti(){hidup=!hidup;simpan.set('pdd-suara',hidup);if(hidup){pasang();api.klik()}return hidup},
     gerak(e){
       if(!sambut){sambut=true;api.masuk();return}
@@ -354,6 +360,7 @@ document.addEventListener('change',e=>{if(e.target.id==='lihat'){const t=e.targe
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIAP&&Date.now()-terakhir>60000)cek()});
 async function bukaArsip(){
   $('#login').classList.remove('on');render();scrollTo(0,0);
+  if(S&&S.nama){Suara.sapa(S.nama);toast('Selamat datang, '+S.nama+' 👋',3500)}
   if(!SIAP)await amankan();
   if(SIAP&&S.ingat){const c=simpan.get('pdd-daftar');if(c&&c.length){items=c;render()}}
   else toast('Memuat arsip…',60000);
