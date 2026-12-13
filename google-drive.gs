@@ -21,7 +21,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-6', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
+  return balas_({ ok: true, versi: 'sambung-7', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
@@ -34,6 +34,7 @@ function doPost(e) {
                  ambilKecil: ambilKecil_, ambilGambar: ambilGambar_, ambil: ambil_, hapus: hapus_,
                  notaDaftar: notaDaftar_, notaSimpan: notaSimpan_, notaHapus: notaHapus_,
                  todoDaftar: todoDaftar_, todoSimpan: todoSimpan_, todoHapus: todoHapus_,
+                 catDaftar: catDaftar_, catSimpan: catSimpan_, catHapus: catHapus_,
                  driveSambung: driveSambung_, sheetsSambung: sheetsSambung_ }[q.aksi];
     if (!aksi) throw new Error('Perintah tidak dikenal');
     var h = aksi(q); h.ok = true;
@@ -336,6 +337,74 @@ function todoHapus_(q) {
   try {
     var s = todoTab_();
     todoBaca_(s).forEach(function (x) { if (x.id === idBersih_(q.id)) s.getRange(x.r, 1, 1, 6).clearContent(); });
+    return {};
+  } finally { kunci.releaseLock(); }
+}
+
+/* ---------- catatan harian: tab "Catatan Harian" pada spreadsheet yang sama ----------
+ * Kolom: A ID, B Tanggal, C Catatan, D Oleh, E Dibuat. Boleh diisi manual di Sheets (ID dan Dibuat dilengkapi otomatis). */
+function catTab_() {
+  var ss = todoSS_(), s = ss.getSheetByName('Catatan Harian');
+  if (!s) {
+    s = ss.insertSheet('Catatan Harian');
+    s.getRange(1, 1, 1, 5).setValues([['ID', 'Tanggal', 'Catatan', 'Oleh', 'Dibuat']]);
+    s.setFrozenRows(1);
+    s.getRange('B2:B2000').setNumberFormat('yyyy-mm-dd');
+    s.getRange('C2:C2000').setWrap(true);
+    s.setColumnWidth(3, 480);
+  }
+  return s;
+}
+function catBaca_(s) {
+  var tz = s.getParent().getSpreadsheetTimeZone(), n = s.getLastRow(), hasil = [];
+  if (n < 2) return hasil;
+  var v = s.getRange(2, 1, n - 1, 5).getValues();
+  v.forEach(function (b, i) {
+    var teks = String(b[2] || '').trim();
+    if (!teks) return;
+    var id = String(b[0] || '').trim();
+    if (!id) { id = 's' + Utilities.getUuid().replace(/-/g, '').slice(0, 12); s.getRange(i + 2, 1).setValue(id); }
+    var dibuat = b[4] instanceof Date ? b[4].getTime() : Number(b[4]) || 0;
+    if (!dibuat) { dibuat = Date.now(); s.getRange(i + 2, 5).setValue(new Date(dibuat)); }
+    hasil.push({ r: i + 2, id: idBersih_(id), tanggal: tglStr_(b[1], tz), teks: teks.slice(0, 2000),
+                 oleh: String(b[3] || '').slice(0, 30), dibuat: dibuat });
+  });
+  return hasil;
+}
+function catDaftar_() {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try { return { catatan: catBaca_(catTab_()).map(function (x) { return { id: x.id, tanggal: x.tanggal, teks: x.teks, oleh: x.oleh, dibuat: x.dibuat }; }) }; }
+  finally { kunci.releaseLock(); }
+}
+function catSimpan_(q) {
+  var t = q.catatan || {};
+  if (!/^[\w-]{1,60}$/.test(String(t.id))) throw new Error('ID tidak sah');
+  var teks = String(t.teks || '').trim().slice(0, 2000);
+  if (!teks) throw new Error('Catatan kosong');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.tanggal)) throw new Error('Tanggal tidak sah');
+  var b = { id: String(t.id), tanggal: t.tanggal, teks: teks, oleh: String(t.oleh || '').slice(0, 30), dibuat: angka_(t.dibuat, 9e15) || Date.now() };
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var s = catTab_(), ada = null;
+    catBaca_(s).forEach(function (x) { if (x.id === b.id) ada = x; });
+    if (ada) {
+      s.getRange(ada.r, 2, 1, 3).setValues([[b.tanggal, b.teks, b.oleh]]);
+    } else {
+      var n = s.getLastRow(), kolom = n > 1 ? s.getRange(2, 3, n - 1, 1).getValues() : [], r = n + 1;
+      for (var i = 0; i < kolom.length; i++) { if (!String(kolom[i][0]).trim()) { r = i + 2; break; } }
+      s.getRange(r, 1, 1, 5).setValues([[b.id, b.tanggal, b.teks, b.oleh, new Date(b.dibuat)]]);
+    }
+    return { catatan: b };
+  } finally { kunci.releaseLock(); }
+}
+function catHapus_(q) {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try {
+    var s = catTab_();
+    catBaca_(s).forEach(function (x) { if (x.id === idBersih_(q.id)) s.getRange(x.r, 1, 1, 5).clearContent(); });
     return {};
   } finally { kunci.releaseLock(); }
 }

@@ -66,7 +66,7 @@ async function infoSkrip(){
 async function drive(aksi,data={}){
   if(aksi!=='masuk'&&C.sandiOtomatis&&S&&!S.token)await pastikanToken();
   let j,err;
-  const ulang=['masuk','daftar','notaDaftar','todoDaftar','todoSimpan','todoHapus','ambilKecil','ambilGambar','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
+  const ulang=['masuk','daftar','notaDaftar','todoDaftar','todoSimpan','todoHapus','catDaftar','catSimpan','catHapus','ambilKecil','ambilGambar','ambil'].includes(aksi)?4:1; // hanya perintah baca yang aman diulang
   for(let n=1;n<=ulang;n++){
     const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),aksi==='masuk'||aksi==='daftar'?40000:90000);
     try{
@@ -229,7 +229,7 @@ function render(){
     <div class="aku">Masuk sebagai <b>${esc(S.nama)}</b> • ${perangkat()}</div>
     <div class="yr"><button data-y="-1" aria-label="Tahun sebelumnya">‹</button><b class="blk b3">${year}</b><button data-y="1" aria-label="Tahun berikutnya">›</button></div>
     <div class="stats"><div><b>${Y.length-vy}</b>Foto</div><div><b>${vy}</b>Video</div><div><b>${new Set(Y.map(i=>i.date)).size}</b>Hari Terisi</div></div>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">📝 To-Do List'+(td?' ('+td+')':'')+'</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
+    <div class="bar"><button class="btn" data-up="1">＋ Unggah Foto/Video</button>${SIAP?'<button class="btn or" data-nota="1">🧾 Nota Penjualan</button><button class="btn te" data-todo="1">📝 To-Do List'+(td?' ('+td+')':'')+'</button><button class="btn pu" data-cat="1">📓 Catatan Harian</button>':''}${'Notification' in window&&Notification.permission==='default'?'<button class="btn te" data-notif="1">🔔 Aktifkan Notifikasi</button>':''}</div><div id="upz"></div>
     ${lama.length?`<div class="panel">Ada <b>${lama.length} file lama</b> yang hanya tersimpan di perangkat ini.<br><button class="btn or" data-pindah="1">Pindahkan ke Google Drive</button></div>`:''}<div class="grid">`;
     for(let m=0;m<12;m++){
       const L=inMonth(m),v=L.filter(isVid).length,cur=year===now.getFullYear()&&m===now.getMonth(),sampul=L.find(i=>i.thumb)||L.find(i=>!isVid(i));
@@ -342,7 +342,7 @@ function tombolHubung(){
   const b=(k,nama,cls)=>t[k]?`<a class="btn ${cls}" target="_blank" rel="noopener" href="${esc(t[k])}">✅ ${nama} Terhubung • Buka</a>`:`<button class="btn ${cls}" data-sambung="${k}">🔗 Hubungkan ${nama}</button>`;
   return b('drive','Google Drive','te')+b('sheets','Google Sheets','or');
 }
-function keluar(){simpan.set('pdd-tautan',null);simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
+function keluar(){simpan.set('pdd-tautan',null);simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);simpan.set('pdd-cat',null);simpan.set('pdd-cat-antri',null);cats=null;catAntri=[];todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
   if(!await cekNama($('#nama').value))return $('#lerr').textContent='Nama samaran salah.';
@@ -514,9 +514,9 @@ function renderTodo(){
   $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
   <div class="thero"><span class="tfl">📝</span><h2><span class="blk b2">To-Do List</span></h2><p>Catatan tugas untuk hari ke depan</p><div class="tprog"><i id="tbar"></i></div><small id="tcount"></small></div>
   <form id="tform" class="panel nform"><label>Tugas<input id="t-teks" type="text" maxlength="200" placeholder="Contoh: Cetak banner untuk Bu Sari" autocomplete="off" required></label>
-  <label>Tanggal<input id="t-tgl" type="date" value="${ymd(new Date())}"></label>
-  <div class="chips"><button type="button" class="btn" data-tq="0">Hari Ini</button><button type="button" class="btn" data-tq="1">Besok</button><button type="button" class="btn" data-tq="2">Lusa</button><button type="button" class="btn" data-tq="7">Minggu Depan</button></div>
-  <button class="btn pu" type="submit">＋ Tambah Tugas</button></form>
+  <label>Tanggal (boleh tanggal yang sudah lewat)<input id="t-tgl" type="date" value="${ymd(new Date())}"></label>
+  <div class="chips"><button type="button" class="btn" data-tq="-7">7 Hari Lalu</button><button type="button" class="btn" data-tq="-1">Kemarin</button><button type="button" class="btn" data-tq="0">Hari Ini</button><button type="button" class="btn" data-tq="1">Besok</button><button type="button" class="btn" data-tq="2">Lusa</button><button type="button" class="btn" data-tq="7">Minggu Depan</button></div>
+  <label class="cbx"><input type="checkbox" id="t-sel"> Sudah selesai</label><button class="btn pu" type="submit">＋ Tambah Tugas</button></form>
   <div id="tstatus" class="aku"></div><div id="tlist"></div>`;
   isiTodo();tick();
 }
@@ -535,13 +535,64 @@ function isiTodo(){
 }
 function tambahTodo(){
   const teks=$('#t-teks').value.trim();if(!teks)return;
-  const x={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),teks,tanggal:$('#t-tgl').value||'',selesai:false,oleh:S.nama,dibuat:Date.now()};
-  todos.push(x);antriKan({op:'simpan',todo:x});$('#t-teks').value='';isiTodo();sinkron();
+  const x={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),teks,tanggal:$('#t-tgl').value||'',selesai:$('#t-sel').checked,oleh:S.nama,dibuat:Date.now()};
+  todos.push(x);antriKan({op:'simpan',todo:x});$('#t-teks').value='';$('#t-sel').checked=false;isiTodo();sinkron();
 }
 function ubahTodo(id,f){const x=todos.find(t=>t.id===id);if(!x)return;f(x);antriKan({op:'simpan',todo:{...x}});isiTodo();sinkron()}
 function hapusTodo(id){todos=todos.filter(x=>x.id!==id);antriKan({op:'hapus',id});isiTodo();sinkron()}
 document.addEventListener('submit',e=>{if(e.target.id==='tform'){e.preventDefault();tambahTodo()}});
-addEventListener('online',()=>sinkron());
+addEventListener('online',()=>{sinkron();sinkronCat()});
+/* ===== catatan harian (tersimpan di tab "Catatan Harian" pada Google Sheets, sama seperti To-Do) ===== */
+let cats=null,catAntri=simpan.get('pdd-cat-antri')||[],catJalan=false,catLama=false,catMuat=false,catUbah=null;
+const simpanCat=()=>{simpan.set('pdd-cat',cats);simpan.set('pdd-cat-antri',catAntri)};
+const antriCat=op=>{catAntri=catAntri.filter(o=>(o.catatan?o.catatan.id:o.id)!==(op.catatan?op.catatan.id:op.id));catAntri.push(op);simpanCat()};
+const terapCat=d=>{let r=d.slice();for(const o of catAntri){if(o.op==='simpan'){const i=r.findIndex(x=>x.id===o.catatan.id);if(i>=0)r[i]=o.catatan;else r.push(o.catatan)}else r=r.filter(x=>x.id!==o.id)}return r};
+async function sinkronCat(){
+  if(catJalan||!catAntri.length||!S||catLama)return;
+  catJalan=true;
+  try{while(catAntri.length&&S){const op=catAntri[0];if(op.op==='simpan')await drive('catSimpan',{catatan:op.catatan});else await drive('catHapus',{id:op.id});const i=catAntri.indexOf(op);if(i>=0)catAntri.splice(i,1);simpanCat()}}
+  catch(e){if(/tidak dikenal/i.test(e.message))catLama=true}
+  catJalan=false;if(tampil==='cat')isiCat();
+}
+async function muatCat(){
+  catMuat=true;if(tampil==='cat')isiCat();
+  try{cats=terapCat((await drive('catDaftar')).catatan);simpanCat();catLama=false}catch(e){if(/tidak dikenal/i.test(e.message))catLama=true}
+  catMuat=false;if(tampil==='cat')isiCat();
+}
+async function bukaCat(){
+  tampil='cat';scrollTo(0,0);catLama=false;catUbah=null;
+  if(cats===null)cats=simpan.get('pdd-cat')||[];
+  renderCat();await sinkronCat();await muatCat();
+}
+function renderCat(){
+  $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
+  <div class="thero"><span class="tfl">📓</span><h2><span class="blk b3">Catatan Harian</span></h2><p>Tulis kegiatan hari ini, atau isi hari yang terlewat</p></div>
+  <form id="cform" class="panel nform"><label>Tanggal (boleh tanggal yang sudah lewat)<input id="c-tgl" type="date" value="${ymd(new Date())}" required></label>
+  <div class="chips"><button type="button" class="btn" data-cq="-7">7 Hari Lalu</button><button type="button" class="btn" data-cq="-2">Lusa Lalu</button><button type="button" class="btn" data-cq="-1">Kemarin</button><button type="button" class="btn" data-cq="0">Hari Ini</button></div>
+  <label>Catatan<textarea id="c-teks" rows="4" maxlength="2000" placeholder="Contoh: Cetak banner Bu Sari, rapat jam 10, foto kegiatan di aula" required></textarea></label>
+  <button class="btn pu" id="c-simpan" type="submit">＋ Simpan Catatan</button></form>
+  <div id="cstatus" class="aku"></div><div id="clist"></div>`;
+  isiCat();tick();
+}
+function isiCat(){
+  const L=$('#clist');if(!L)return;
+  const per={};(cats||[]).forEach(x=>(per[x.tanggal||'-']=per[x.tanggal||'-']||[]).push(x));
+  const hari=Object.keys(per).sort().reverse();
+  L.innerHTML=hari.length?hari.map(d=>{const t=new Date(d+'T00:00:00'),n=per[d].sort((a,b)=>a.dibuat-b.dibuat);
+    return `<div class="tjudul p">📅 ${d==='-'?'Tanpa Tanggal':HARI[t.getDay()]+', '+t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()} (${n.length})</div>`+n.map(x=>`<div class="trow cat"><div class="tt"><span>${esc(x.teks)}</span><small>${esc(x.oleh||'')}${x.dibuat?' • '+p2(new Date(x.dibuat).getHours())+':'+p2(new Date(x.dibuat).getMinutes()):''}</small></div><button class="add" data-cubah="${esc(x.id)}" aria-label="Ubah">✏️</button><button class="add" data-chapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`).join('')}).join(''):'<div class="empty">Belum ada catatan. Tulis catatan pertama di atas.</div>';
+  $('#cstatus').textContent=catAntri.length?`⏳ ${catAntri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:catLama?'⚠️ Skrip Google perlu diperbarui agar catatan bisa dibagikan. Sementara tersimpan di perangkat ini.':catMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Sheets';
+}
+function simpanCatatan(){
+  const teks=$('#c-teks').value.trim(),tgl=$('#c-tgl').value;if(!teks||!tgl)return;
+  const lama=catUbah&&cats.find(c=>c.id===catUbah),x={id:lama?lama.id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),tanggal:tgl,teks,oleh:lama?lama.oleh:S.nama,dibuat:lama?lama.dibuat:Date.now()};
+  if(lama)cats[cats.indexOf(lama)]=x;else cats.push(x);
+  antriCat({op:'simpan',catatan:x});catUbah=null;$('#c-teks').value='';$('#c-simpan').textContent='＋ Simpan Catatan';isiCat();sinkronCat();
+}
+function hapusCat(id){cats=cats.filter(x=>x.id!==id);antriCat({op:'hapus',id});isiCat();sinkronCat()}
+document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefault();simpanCatatan()}});
+setInterval(()=>{if(!document.hidden&&S&&!catLama)sinkronCat()},15000);
+setInterval(()=>{if(!document.hidden&&tampil==='cat'&&!catJalan&&!catAntri.length)muatCat()},60000);
+
 setInterval(()=>{if(!document.hidden&&S&&!skripLama)sinkron()},15000);
 setInterval(()=>{if(!document.hidden&&tampil==='todo'&&!sinkronJalan&&!antri.length)muatTodo()},60000);
 
@@ -566,6 +617,10 @@ document.addEventListener('click',async e=>{
     catch(x){t.disabled=false;t.textContent='🔗 Hubungkan '+nama;alert('Gagal menghubungkan '+nama+': '+x.message+(k==='sheets'?'\n\nPemilik akun perlu menjalankan fungsi sambungkanSheets sekali di Apps Script untuk memberi izin, lalu Deploy versi baru.':''))}
   }
   else if(d.todo)bukaTodo();
+  else if(d.cat)bukaCat();
+  else if(d.cq){const n=new Date();n.setDate(n.getDate()+(+d.cq));$('#c-tgl').value=ymd(n)}
+  else if(d.chapus){if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin?';return}hapusCat(d.chapus)}
+  else if(d.cubah){const x=cats.find(c=>c.id===d.cubah);if(x){catUbah=x.id;$('#c-tgl').value=x.tanggal;$('#c-teks').value=x.teks;$('#c-simpan').textContent='💾 Simpan Perubahan';scrollTo(0,0);$('#c-teks').focus()}}
   else if(d.tback){tampil='arsip';render();scrollTo(0,0)}
   else if(d.tcek)ubahTodo(d.tcek,x=>{x.selesai=!x.selesai});
   else if(d.tq){const n=new Date();n.setDate(n.getDate()+(+d.tq));$('#t-tgl').value=ymd(n)}
