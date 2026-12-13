@@ -379,6 +379,8 @@ async function pindah(){
 
 /* ===== nota penjualan ===== */
 let tampil='arsip',notas=null,nf=null,nd=null,notaBulan=ymd(new Date()).slice(0,7),notaErr='';
+const angka=v=>+String(v==null?'':v).replace(/\D/g,'')||0;
+const fmtH=v=>angka(v)?angka(v).toLocaleString('id-ID'):'';
 const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
 const KAT={jasa:'Penjualan Jasa',kemandirian:'Hasil Kemandirian'};
 const geserBulan=(k,d)=>{const t=new Date(+k.slice(0,4),+k.slice(5,7)-1+d,1);return t.getFullYear()+'-'+p2(t.getMonth()+1)};
@@ -405,7 +407,7 @@ function renderNota(){
       <label>Tanggal<input id="n-t" type="date" value="${esc(nf.tanggal)}"></label>
       <label>Jenis<select id="n-k"><option value="jasa"${nf.kategori==='jasa'?' selected':''}>Penjualan Jasa</option><option value="kemandirian"${nf.kategori==='kemandirian'?' selected':''}>Hasil Kemandirian</option></select></label>
       <b>Rincian</b>
-      ${nf.items.map((i,x)=>`<div class="irow"><input class="in-n" type="text" maxlength="100" placeholder="Nama barang atau jasa" value="${esc(i.nama)}"><input class="in-q" type="number" min="1" inputmode="numeric" value="${esc(i.qty)}" aria-label="Jumlah"><input class="in-h" type="number" min="0" inputmode="numeric" placeholder="Harga satuan" value="${esc(i.harga)}" aria-label="Harga satuan"><button type="button" class="add" data-ndelrow="${x}" aria-label="Hapus baris">✕</button><span class="sub" data-sub="${x}"></span></div>`).join('')}
+      ${nf.items.map((i,x)=>`<div class="irow"><input class="in-n" type="text" maxlength="100" placeholder="Nama barang atau jasa" value="${esc(i.nama)}"><input class="in-q" type="number" min="1" inputmode="numeric" value="${esc(i.qty)}" aria-label="Jumlah"><input class="in-h" type="text" inputmode="numeric" autocomplete="off" placeholder="Harga (ketik 5 = 5.000)" value="${esc(fmtH(i.harga))}" aria-label="Harga satuan"><button type="button" class="add" data-ndelrow="${x}" aria-label="Hapus baris">✕</button><span class="sub" data-sub="${x}"></span></div>`).join('')}
       <button type="button" class="btn" data-nrow="1">＋ Tambah Baris</button>
       <div class="totalbar">TOTAL <b id="n-total">Rp 0</b></div>
       <label>Pembayaran<select id="n-b"><option value="lunas"${nf.bayar==='lunas'?' selected':''}>Lunas</option><option value="belum"${nf.bayar==='belum'?' selected':''}>Belum Lunas</option></select></label>
@@ -436,14 +438,15 @@ function renderNota(){
 }
 function bacaForm(){
   nf.pelanggan=$('#n-p').value;nf.tanggal=$('#n-t').value;nf.kategori=$('#n-k').value;nf.bayar=$('#n-b').value;nf.catatan=$('#n-c').value;
-  nf.items=[...document.querySelectorAll('.irow')].map(r=>({nama:r.querySelector('.in-n').value,qty:r.querySelector('.in-q').value,harga:r.querySelector('.in-h').value}));
+  nf.items=[...document.querySelectorAll('.irow')].map(r=>({nama:r.querySelector('.in-n').value,qty:r.querySelector('.in-q').value,harga:angka(r.querySelector('.in-h').value)}));
 }
 function hitungForm(){
   let tot=0;
-  document.querySelectorAll('.irow').forEach((r,x)=>{const v=(+r.querySelector('.in-q').value||0)*(+r.querySelector('.in-h').value||0);tot+=v;r.querySelector('.sub').textContent=v?'= '+rp(v):''});
+  document.querySelectorAll('.irow').forEach((r,x)=>{const v=(+r.querySelector('.in-q').value||0)*angka(r.querySelector('.in-h').value);tot+=v;r.querySelector('.sub').textContent=v?'= '+rp(v):''});
   const el=$('#n-total');if(el)el.textContent=rp(tot);
 }
-document.addEventListener('input',e=>{if(e.target.closest('.irow'))hitungForm()});
+document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('in-h')){t.value=fmtH(t.value)}if(t.closest('.irow'))hitungForm()});
+document.addEventListener('focusout',e=>{const t=e.target;if(t.classList&&t.classList.contains('in-h')){const v=angka(t.value);t.value=fmtH(v>0&&v<1000?v*1000:v);hitungForm()}});
 async function simpanNota(btn){
   bacaForm();const err=$('#n-err');
   const items=nf.items.map(i=>({nama:i.nama.trim(),qty:+i.qty||0,harga:+i.harga||0})).filter(i=>i.nama);
