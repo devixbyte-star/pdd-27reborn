@@ -21,7 +21,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-5', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
+  return balas_({ ok: true, versi: 'sambung-6', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
@@ -89,6 +89,13 @@ function folderTersimpan_(nama) {
   try { return sub_(akar_(), nama); } finally { kunci.releaseLock(); }
 }
 
+/** Folder bulan berisi dua folder: Foto dan Video. */
+function folderJenis_(bulan, jenis) {
+  var kunci = LockService.getScriptLock();
+  kunci.waitLock(20000);
+  try { return sub_(sub_(akar_(), bulan), jenis); } finally { kunci.releaseLock(); }
+}
+
 /* ---------- Drive API ---------- */
 function panggil_(url, opsi) {
   var o = opsi || {};
@@ -129,7 +136,7 @@ function mulai_(q) {
   if (!/^(image|video)\//.test(q.type)) throw new Error('Hanya foto atau video');
   if (!(q.size > 0 && q.size <= MAKS)) throw new Error('Ukuran file tidak diizinkan');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date)) throw new Error('Tanggal tidak sah');
-  var bulan = folderTersimpan_(q.date.slice(0, 7) + ' ' + BULAN[Number(q.date.slice(5, 7)) - 1]);
+  var bulan = folderJenis_(q.date.slice(0, 7) + ' ' + BULAN[Number(q.date.slice(5, 7)) - 1], /^video\//.test(q.type) ? 'Video' : 'Foto');
   var waktu = Date.now();
   var r = panggil_('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
     method: 'post', contentType: 'application/json',

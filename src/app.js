@@ -261,10 +261,16 @@ async function isiGambar(coba=0){
 }
 function upPanel(){
   const z=$('#upz');if(z.innerHTML){z.innerHTML='';return}
-  z.innerHTML=`<div class="panel"><b>Tanggal dokumentasi:</b><br>
+  z.innerHTML=`<div class="panel"><b>Jenis yang diunggah:</b><br>
+  <label><input type="radio" name="jn" value="foto" ${kat==='foto'?'checked':''}> 📷 Foto</label><label><input type="radio" name="jn" value="video" ${kat==='video'?'checked':''}> 🎬 Video</label><br><br>
+  <b>Tanggal dokumentasi:</b><br>
   <label><input type="radio" name="dm" value="today" checked> Hari ini</label><label><input type="radio" name="dm" value="file"> Tanggal file</label><label><input type="radio" name="dm" value="pick"> Pilih sendiri</label>
-  <input type="date" id="pd" value="${ymd(new Date())}"><br><br><input type="file" id="fi" accept="image/*,video/*" multiple><br><small>Ukuran maksimal 500 MB per file.</small></div>`;
-  $('#fi').onchange=e=>{const mode=document.querySelector('input[name=dm]:checked').value,pd=$('#pd').value;unggah(e.target.files,f=>mode==='file'?ymd(new Date(f.lastModified)):mode==='pick'&&pd?pd:ymd(new Date()))};
+  <input type="date" id="pd" value="${ymd(new Date())}"><br><br><input type="file" id="fi" multiple><br><small id="fk">Ukuran maksimal 500 MB per file.</small></div>`;
+  const jn=()=>document.querySelector('input[name=jn]:checked').value,acc=()=>{$('#fi').accept=jn()==='video'?'video/*':'image/*';$('#fk').textContent='Folder tujuan: '+(jn()==='video'?'Video':'Foto')+'. Maksimal 500 MB per file.'};
+  acc();document.querySelectorAll('input[name=jn]').forEach(r=>r.onchange=acc);
+  $('#fi').onchange=e=>{const mode=document.querySelector('input[name=dm]:checked').value,pd=$('#pd').value,v=jn()==='video',ok=[...e.target.files].filter(f=>v?/^video\//.test(f.type):/^image\//.test(f.type));
+    if(ok.length<e.target.files.length)alert('Hanya file '+(v?'video':'foto')+' yang diunggah ke folder ini. '+(e.target.files.length-ok.length)+' file dilewati.');
+    if(ok.length)unggah(ok,f=>mode==='file'?ymd(new Date(f.lastModified)):mode==='pick'&&pd?pd:ymd(new Date()))};
 }
 const muatZip=()=>window.JSZip?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='lib/jszip.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 async function zip(){
