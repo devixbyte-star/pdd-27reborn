@@ -21,7 +21,7 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-7', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
+  return balas_({ ok: true, versi: 'sambung-8', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
@@ -241,7 +241,7 @@ function notaSimpan_(q) {
       kategori: n.kategori === 'kemandirian' ? 'kemandirian' : 'jasa',
       items: items, total: total, bayar: n.bayar === 'belum' ? 'belum' : 'lunas',
       catatan: String(n.catatan || '').slice(0, 300),
-      oleh: ada ? ada.oleh : String(q.oleh || '').slice(0, 30), dibuat: ada ? ada.dibuat : Date.now()
+      oleh: String(q.oleh || '').trim().slice(0, 30) || (ada ? ada.oleh : ''), dibuat: ada ? ada.dibuat : Date.now()
     };
     if (ada) daftar[daftar.indexOf(ada)] = bersih; else daftar.push(bersih);
     f.setContent(JSON.stringify(daftar));

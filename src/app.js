@@ -386,6 +386,7 @@ async function pindah(){
 /* ===== nota penjualan ===== */
 let tampil='arsip',notas=null,nf=null,nd=null,notaBulan=ymd(new Date()).slice(0,7),notaErr='';
 const angka=v=>+String(v==null?'':v).replace(/\D/g,'')||0;
+const ribu=v=>v>0&&v<1000?v*1000:v;
 const fmtH=v=>angka(v)?angka(v).toLocaleString('id-ID'):'';
 const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
 const KAT={jasa:'Penjualan Jasa',kemandirian:'Hasil Kemandirian'};
@@ -403,18 +404,19 @@ async function bukaNota(){
   if(tampil==='nota'&&!nf)renderNota();
 }
 function renderNota(){
-  const app=$('#app'),atas=`<div class="top"><button class="btn" data-nback="1">← Kembali</button><span class="mini" id="hdr"></span></div>`;
+  const app=$('#app'),atas=`<div class="top"><button class="btn" data-nback="1">← Kembali</button><span class="mini" id="hdr"></span></div><i class="notaw"></i>`;
   if(notaErr==='upd'){app.innerHTML=atas+`<div class="panel"><b>Skrip Google perlu diperbarui</b><ol><li>Salin kode terbaru dari <a href="https://github.com/devixbyte-star/pdd-27reborn/blob/main/google-drive.gs" target="_blank" rel="noopener">google-drive.gs</a>, tempel menggantikan kode lama di Apps Script, lalu simpan.</li><li>Deploy → Kelola deployment → ✏️ → Versi: Versi baru → Deploy.</li><li>Buka aplikasi lagi.</li></ol></div>`;notaErr='';notas=null;tick();return}
   if(notaErr){app.innerHTML=atas+`<div class="panel">${esc(notaErr)}</div>`;notaErr='';notas=null;tick();return}
   if(nf){
     app.innerHTML=atas+`<h2 style="margin:14px 0"><span class="blk b2">${nf.id?'Ubah Nota':'Nota Baru'}</span></h2>
     <div class="panel nform">
+      <label>Ditulis oleh<input id="n-o" type="text" maxlength="30" value="${esc(nf.oleh||simpan.get('pdd-penulis')||S.nama)}" placeholder="Nama penulis nota" autocomplete="off"></label>
       <label>Nama Pelanggan<input id="n-p" type="text" maxlength="80" value="${esc(nf.pelanggan)}" placeholder="Contoh: Bu Sari"></label>
       <label>Tanggal<input id="n-t" type="date" value="${esc(nf.tanggal)}"></label>
       <label>Jenis<select id="n-k"><option value="jasa"${nf.kategori==='jasa'?' selected':''}>Penjualan Jasa</option><option value="kemandirian"${nf.kategori==='kemandirian'?' selected':''}>Hasil Kemandirian</option></select></label>
-      <b>Rincian</b>
+      <b>Rincian</b><small>Satu nota boleh berisi banyak barang atau jasa. Tekan <b>Enter</b> untuk pindah kolom; Enter di kolom harga membuka baris berikutnya.</small>
       ${nf.items.map((i,x)=>`<div class="irow"><input class="in-n" type="text" maxlength="100" placeholder="Nama barang atau jasa" value="${esc(i.nama)}"><input class="in-q" type="number" min="1" inputmode="numeric" value="${esc(i.qty)}" aria-label="Jumlah"><input class="in-h" type="text" inputmode="numeric" autocomplete="off" placeholder="Harga (ketik 5 = 5.000)" value="${esc(fmtH(i.harga))}" aria-label="Harga satuan"><button type="button" class="add" data-ndelrow="${x}" aria-label="Hapus baris">✕</button><span class="sub" data-sub="${x}"></span></div>`).join('')}
-      <button type="button" class="btn" data-nrow="1">＋ Tambah Baris</button>
+      <button type="button" class="btn" data-nrow="1">＋ Tambah Barang / Jasa Lain</button>
       <div class="totalbar">TOTAL <b id="n-total">Rp 0</b></div>
       <label>Pembayaran<select id="n-b"><option value="lunas"${nf.bayar==='lunas'?' selected':''}>Lunas</option><option value="belum"${nf.bayar==='belum'?' selected':''}>Belum Lunas</option></select></label>
       <label>Catatan<textarea id="n-c" rows="2" maxlength="300">${esc(nf.catatan)}</textarea></label>
@@ -443,16 +445,29 @@ function renderNota(){
   tick();
 }
 function bacaForm(){
-  nf.pelanggan=$('#n-p').value;nf.tanggal=$('#n-t').value;nf.kategori=$('#n-k').value;nf.bayar=$('#n-b').value;nf.catatan=$('#n-c').value;
-  nf.items=[...document.querySelectorAll('.irow')].map(r=>({nama:r.querySelector('.in-n').value,qty:r.querySelector('.in-q').value,harga:angka(r.querySelector('.in-h').value)}));
+  nf.pelanggan=$('#n-p').value;nf.oleh=$('#n-o').value;nf.tanggal=$('#n-t').value;nf.kategori=$('#n-k').value;nf.bayar=$('#n-b').value;nf.catatan=$('#n-c').value;
+  nf.items=[...document.querySelectorAll('.irow')].map(r=>({nama:r.querySelector('.in-n').value,qty:r.querySelector('.in-q').value,harga:ribu(angka(r.querySelector('.in-h').value))}));
 }
 function hitungForm(){
   let tot=0;
   document.querySelectorAll('.irow').forEach((r,x)=>{const v=(+r.querySelector('.in-q').value||0)*angka(r.querySelector('.in-h').value);tot+=v;r.querySelector('.sub').textContent=v?'= '+rp(v):''});
   const el=$('#n-total');if(el)el.textContent=rp(tot);
 }
+document.addEventListener('keydown',e=>{
+  const t=e.target;if(e.key!=='Enter'||!t.closest||!t.closest('.irow')||e.isComposing)return;
+  e.preventDefault();const row=t.closest('.irow');
+  if(t.classList.contains('in-n')){const q=row.querySelector('.in-q');q.focus();q.select()}
+  else if(t.classList.contains('in-q')){const h=row.querySelector('.in-h');h.focus();h.select()}
+  else{
+    const rows=[...document.querySelectorAll('.irow')],i=rows.indexOf(row);
+    if(i<rows.length-1)return rows[i+1].querySelector('.in-n').focus();
+    if(!row.querySelector('.in-n').value.trim())return row.querySelector('.in-n').focus();
+    bacaForm();nf.items.push({nama:'',qty:1,harga:''});renderNota();
+    const b=[...document.querySelectorAll('.irow')].pop().querySelector('.in-n');b.focus();b.scrollIntoView({block:'center'});
+  }
+});
 document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('in-h')){t.value=fmtH(t.value)}if(t.closest('.irow'))hitungForm()});
-document.addEventListener('focusout',e=>{const t=e.target;if(t.classList&&t.classList.contains('in-h')){const v=angka(t.value);t.value=fmtH(v>0&&v<1000?v*1000:v);hitungForm()}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t.classList&&t.classList.contains('in-h')){const v=angka(t.value);t.value=fmtH(ribu(v));hitungForm()}});
 async function simpanNota(btn){
   bacaForm();const err=$('#n-err');
   const items=nf.items.map(i=>({nama:i.nama.trim(),qty:+i.qty||0,harga:+i.harga||0})).filter(i=>i.nama);
@@ -461,7 +476,8 @@ async function simpanNota(btn){
   if(items.some(i=>i.qty<=0))return err.textContent='Jumlah harus lebih dari 0.';
   btn.disabled=true;btn.textContent='Menyimpan…';
   try{
-    const r=(await drive('notaSimpan',{oleh:S.nama,nota:{id:nf.id,tanggal:nf.tanggal,pelanggan:nf.pelanggan.trim(),kategori:nf.kategori,items,bayar:nf.bayar,catatan:nf.catatan.trim()}})).nota;
+    const pn=(nf.oleh||'').trim()||S.nama;simpan.set('pdd-penulis',pn);
+    const r=(await drive('notaSimpan',{oleh:pn,nota:{id:nf.id,tanggal:nf.tanggal,pelanggan:nf.pelanggan.trim(),kategori:nf.kategori,items,bayar:nf.bayar,catatan:nf.catatan.trim()}})).nota;
     const x=notas.findIndex(n=>n.id===r.id);if(x>=0)notas[x]=r;else notas.push(r);
     if(S.ingat)simpan.set('pdd-nota',notas);notaBulan=r.tanggal.slice(0,7);nf=null;nd=r.id;renderNota();scrollTo(0,0);toast('Nota tersimpan');
   }catch(e){btn.disabled=false;btn.textContent='Simpan Nota';err.textContent=/tidak dikenal/i.test(e.message)?'Skrip Google perlu diperbarui (lihat panduan).':'Gagal menyimpan: '+e.message}
@@ -629,7 +645,7 @@ document.addEventListener('click',async e=>{
   else if(d.tbersih){todos.filter(x=>x.selesai).forEach(x=>hapusTodo(x.id))}
   else if(d.thapus){if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin?';return}hapusTodo(d.thapus)}
   else if(d.nback){if(nf){if(nf.id)nd=nf.id;nf=null;renderNota()}else if(nd!==null){nd=null;renderNota()}else{tampil='arsip';render();scrollTo(0,0)}}
-  else if(d.nbaru){nf={tanggal:ymd(new Date()),pelanggan:'',kategori:'jasa',items:[{nama:'',qty:1,harga:''}],bayar:'lunas',catatan:'',_dari:'list'};renderNota();scrollTo(0,0)}
+  else if(d.nbaru){nf={tanggal:ymd(new Date()),pelanggan:'',kategori:'jasa',items:[{nama:'',qty:1,harga:''}],bayar:'lunas',catatan:'',oleh:simpan.get('pdd-penulis')||S.nama,_dari:'list'};renderNota();scrollTo(0,0)}
   else if(d.nbuka){nd=d.nbuka;renderNota();scrollTo(0,0)}
   else if(d.nubah){nf=JSON.parse(JSON.stringify(notas.find(x=>x.id===d.nubah)));nf._dari='detail';nd=null;renderNota();scrollTo(0,0)}
   else if(d.nbln){notaBulan=geserBulan(notaBulan,+d.nbln);renderNota()}
