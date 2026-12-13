@@ -441,7 +441,7 @@ function renderNota(){
     <div class="stats big2"><div><b>${rp(lunas)}</b>Sudah Diterima</div><div><b>${rp(belum)}</b>Belum Lunas</div></div>
     <div class="stats"><div><b>${L.length}</b>Nota</div><div><b>${rp(jasa)}</b>Dari Jasa</div><div><b>${rp(mandiri+jasa)}</b>Kemandirian<small style="display:block;font-weight:600">(jasa + hasil kemandirian)</small></div></div>
     <div class="bar"><button class="btn" data-nbaru="1">＋ Buat Nota Baru</button></div>
-    ${L.length?L.map(x=>`<button class="nrow" data-nbuka="${esc(x.id)}"><span class="dno">${x.tanggal.slice(8)}</span><span class="isi"><b>${esc(x.pelanggan||'Umum')}</b><small>${noNota(x)} • ${esc(KAT[x.kategori])}</small></span><span class="hrg">${rp(x.total)}<small class="${x.bayar==='lunas'?'lns':'bl'}">${x.bayar==='lunas'?'Lunas':'Belum Lunas'}</small></span></button>`).join(''):'<div class="empty">Belum ada nota di bulan ini.</div>'}`;
+    ${L.length?L.map(x=>`<div class="nwrap"><button class="nrow" data-nbuka="${esc(x.id)}"><span class="dno">${x.tanggal.slice(8)}</span><span class="isi"><b>${esc(x.pelanggan||'Umum')}</b><small>${noNota(x)} • ${esc(KAT[x.kategori])}</small></span><span class="hrg">${rp(x.total)}<small class="${x.bayar==='lunas'?'lns':'bl'}">${x.bayar==='lunas'?'Lunas':'Belum Lunas'}</small></span></button><div class="naks"><button class="add" data-nubah="${esc(x.id)}" aria-label="Ubah nota" title="Ubah nota">✏️</button><button class="add" data-nlunas="${esc(x.id)}" aria-label="Ganti status bayar" title="${x.bayar==='lunas'?'Tandai belum lunas':'Tandai lunas'}">${x.bayar==='lunas'?'↩️':'✅'}</button></div></div>`).join(''):'<div class="empty">Belum ada nota di bulan ini.</div>'}`;
   tick();
 }
 function bacaForm(){
@@ -481,6 +481,13 @@ async function simpanNota(btn){
     const x=notas.findIndex(n=>n.id===r.id);if(x>=0)notas[x]=r;else notas.push(r);
     if(S.ingat)simpan.set('pdd-nota',notas);notaBulan=r.tanggal.slice(0,7);nf=null;nd=r.id;renderNota();scrollTo(0,0);toast('Nota tersimpan');
   }catch(e){btn.disabled=false;btn.textContent='Simpan Nota';err.textContent=/tidak dikenal/i.test(e.message)?'Skrip Google perlu diperbarui (lihat panduan).':'Gagal menyimpan: '+e.message}
+}
+async function gantiLunas(id){
+  const n=notas.find(x=>x.id===id);if(!n)return;
+  const baru=n.bayar==='lunas'?'belum':'lunas';
+  try{const r=(await drive('notaSimpan',{oleh:n.oleh,nota:{id:n.id,tanggal:n.tanggal,pelanggan:n.pelanggan,kategori:n.kategori,items:n.items,bayar:baru,catatan:n.catatan||''}})).nota;
+    notas[notas.findIndex(x=>x.id===id)]=r;if(S.ingat)simpan.set('pdd-nota',notas);renderNota();toast(baru==='lunas'?'Ditandai lunas':'Ditandai belum lunas')}
+  catch(e){toast('Gagal mengubah status')}
 }
 async function hapusNota(id){
   try{await drive('notaHapus',{id});notas=notas.filter(n=>n.id!==id);if(S.ingat)simpan.set('pdd-nota',notas);nd=null;renderNota();toast('Nota dihapus')}catch(e){toast('Gagal menghapus nota')}
@@ -647,6 +654,7 @@ document.addEventListener('click',async e=>{
   else if(d.nback){if(nf){if(nf.id)nd=nf.id;nf=null;renderNota()}else if(nd!==null){nd=null;renderNota()}else{tampil='arsip';render();scrollTo(0,0)}}
   else if(d.nbaru){nf={tanggal:ymd(new Date()),pelanggan:'',kategori:'jasa',items:[{nama:'',qty:1,harga:''}],bayar:'lunas',catatan:'',oleh:simpan.get('pdd-penulis')||S.nama,_dari:'list'};renderNota();scrollTo(0,0)}
   else if(d.nbuka){nd=d.nbuka;renderNota();scrollTo(0,0)}
+  else if(d.nlunas){gantiLunas(d.nlunas)}
   else if(d.nubah){nf=JSON.parse(JSON.stringify(notas.find(x=>x.id===d.nubah)));nf._dari='detail';nd=null;renderNota();scrollTo(0,0)}
   else if(d.nbln){notaBulan=geserBulan(notaBulan,+d.nbln);renderNota()}
   else if(d.nrow){bacaForm();nf.items.push({nama:'',qty:1,harga:''});renderNota()}
