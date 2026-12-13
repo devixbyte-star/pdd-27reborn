@@ -247,7 +247,7 @@ function render(){
     }
     app.innerHTML=`<div class="top"><button class="btn" data-back="1">← Kembali</button><span class="mini" id="hdr"></span></div>
     <h2 style="margin:14px 0 0"><span class="blk b2">${BLN[month]} ${year}</span></h2>
-    <div class="bar"><button class="btn" data-up="1">＋ Unggah</button><button class="btn pu" data-zip="1">⬇ Unduh Rekap Bulanan (ZIP)</button></div><div id="upz"></div><div class="kat" role="group" aria-label="Kategori"><button data-kat="foto" class="${kat==='foto'?'on':''}" aria-pressed="${kat==='foto'}">Foto <b>${nF}</b></button><button data-kat="video" class="${kat==='video'?'on':''}" aria-pressed="${kat==='video'}">Video <b>${nV}</b></button></div>${cal}</div>${list}`;
+    <div class="dua"><aside><div class="bar"><button class="btn" data-up="1">＋ Unggah</button><button class="btn pu" data-zip="1">⬇ Unduh Rekap Bulanan (ZIP)</button></div><div id="upz"></div><div class="kat" role="group" aria-label="Kategori"><button data-kat="foto" class="${kat==='foto'?'on':''}" aria-pressed="${kat==='foto'}">Foto <b>${nF}</b></button><button data-kat="video" class="${kat==='video'?'on':''}" aria-pressed="${kat==='video'}">Video <b>${nV}</b></button></div>${cal}</div></aside><section>${list}</section></div>`;
   }
   tick();isiGambar();
 }
