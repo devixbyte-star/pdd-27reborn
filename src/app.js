@@ -512,30 +512,31 @@ async function bukaTodo(){
 }
 function renderTodo(){
   $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
-  <div class="thero"><span class="tfl">📝</span><h2><span class="blk b2">To-Do List</span></h2><p>Catatan tugas untuk hari ke depan</p><div class="tprog"><i id="tbar"></i></div><small id="tcount"></small></div>
-  <form id="tform" class="panel nform"><label>Tugas<input id="t-teks" type="text" maxlength="200" placeholder="Contoh: Cetak banner untuk Bu Sari" autocomplete="off" required></label>
+  <div class="dua"><aside><div class="thero"><span class="tfl">📝</span><h2><span class="blk b2">To-Do List</span></h2><p>Catatan tugas untuk hari ke depan</p><div class="tprog"><i id="tbar"></i></div><small id="tcount"></small></div>
+  <form id="tform" class="panel nform"><label>Ditulis oleh<input id="t-oleh" type="text" maxlength="30" value="${esc(simpan.get('pdd-penulis')||S.nama)}" placeholder="Nama penulis tugas" autocomplete="off" required></label>
+  <label>Tugas<input id="t-teks" type="text" maxlength="200" placeholder="Contoh: Cetak banner untuk Bu Sari" autocomplete="off" required></label>
   <label>Tanggal (boleh tanggal yang sudah lewat)<input id="t-tgl" type="date" value="${ymd(new Date())}"></label>
   <div class="chips"><button type="button" class="btn" data-tq="-7">7 Hari Lalu</button><button type="button" class="btn" data-tq="-1">Kemarin</button><button type="button" class="btn" data-tq="0">Hari Ini</button><button type="button" class="btn" data-tq="1">Besok</button><button type="button" class="btn" data-tq="2">Lusa</button><button type="button" class="btn" data-tq="7">Minggu Depan</button></div>
-  <label class="cbx"><input type="checkbox" id="t-sel"> Sudah selesai</label><button class="btn pu" type="submit">＋ Tambah Tugas</button></form>
-  <div id="tstatus" class="aku"></div><div id="tlist"></div>`;
+  <label class="cbx"><input type="checkbox" id="t-sel"> Sudah selesai</label><button class="btn pu" type="submit">＋ Tambah Tugas</button></form></aside>
+  <section><div id="tstatus" class="aku"></div><div id="tlist"></div></section></div>`;
   isiTodo();tick();
 }
 function isiTodo(){
   const L=$('#tlist');if(!L)return;
   const hariIni=ymd(new Date()),urut=(a,b)=>(a.tanggal||'9999').localeCompare(b.tanggal||'9999')||a.dibuat-b.dibuat;
   const buka=todos.filter(x=>!x.selesai).sort(urut),sel=todos.filter(x=>x.selesai).sort((a,b)=>b.dibuat-a.dibuat);
-  const baris=x=>`<div class="trow${x.selesai?' sel':''}${!x.selesai&&x.tanggal&&x.tanggal<hariIni?' tlt':''}"><button class="cek" data-tcek="${esc(x.id)}" aria-label="Tandai selesai">${x.selesai?'☑':'☐'}</button><div class="tt"><span>${esc(x.teks)}</span><small>${esc(x.oleh||'')}${x.tanggal?' • '+tanggalTodo(x.tanggal):''}</small></div><button class="add" data-thapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`;
+  const baris=x=>`<div class="trow${x.selesai?' sel':''}${!x.selesai&&x.tanggal&&x.tanggal<hariIni?' tlt':''}"><button class="cek" data-tcek="${esc(x.id)}" aria-label="Tandai selesai">${x.selesai?'☑':'☐'}</button><div class="tt"><span>${esc(x.teks)}</span><small class="pn">✍️ Ditulis oleh <b>${esc(x.oleh||'-')}</b>${x.tanggal?' • 🗓️ '+tanggalTodo(x.tanggal):''}</small></div><button class="add" data-thapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`;
   const grup=(j,a)=>a.length?`<div class="tjudul ${/Terlambat/.test(j)?'r':/Hari Ini/.test(j)?'y':/Selesai/.test(j)?'g':'p'}">${j} (${a.length})</div>`+a.map(baris).join(''):'';
   const tlt=buka.filter(x=>x.tanggal&&x.tanggal<hariIni),hi=buka.filter(x=>x.tanggal===hariIni),nanti=buka.filter(x=>x.tanggal>hariIni),tanpa=buka.filter(x=>!x.tanggal);
   const tg={};nanti.forEach(x=>(tg[x.tanggal]=tg[x.tanggal]||[]).push(x));
-  L.innerHTML=(buka.length?grup('⚠️ Terlambat',tlt)+grup('📌 Hari Ini',hi)+Object.keys(tg).sort().map(d=>grup('🗓️ '+tanggalTodo(d),tg[d])).join('')+grup('Tanpa Tanggal',tanpa):'<div class="empty">Belum ada tugas. Tambahkan di atas.</div>')
+  L.innerHTML=(buka.length?grup('⚠️ Terlambat',tlt)+grup('📌 Hari Ini',hi)+Object.keys(tg).sort().map(d=>grup('🗓️ '+tanggalTodo(d),tg[d])).join('')+grup('Tanpa Tanggal',tanpa):'<div class="empty">Belum ada tugas. Tambahkan lewat formulir.</div>')
     +(sel.length?grup('✅ Selesai',sel.slice(0,15))+'<div class="bar"><button class="btn" data-tbersih="1">Hapus Semua yang Selesai</button></div>':'');
   const tot=todos.length,dn=sel.length;$('#tbar').style.width=(tot?Math.round(dn/tot*100):0)+'%';$('#tcount').textContent=tot?`${dn} dari ${tot} tugas selesai`:'Mulai tambahkan tugas pertama Anda';
   $('#tstatus').textContent=antri.length?`⏳ ${antri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:skripLama?'⚠️ Skrip Google perlu diperbarui agar tugas bisa dibagikan. Sementara tersimpan di perangkat ini.':todoMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Sheets';
 }
 function tambahTodo(){
-  const teks=$('#t-teks').value.trim();if(!teks)return;
-  const x={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),teks,tanggal:$('#t-tgl').value||'',selesai:$('#t-sel').checked,oleh:S.nama,dibuat:Date.now()};
+  const teks=$('#t-teks').value.trim(),pn=($('#t-oleh').value.trim()||S.nama).slice(0,30);if(!teks)return;simpan.set('pdd-penulis',pn);
+  const x={id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),teks,tanggal:$('#t-tgl').value||'',selesai:$('#t-sel').checked,oleh:pn,dibuat:Date.now()};
   todos.push(x);antriKan({op:'simpan',todo:x});$('#t-teks').value='';$('#t-sel').checked=false;isiTodo();sinkron();
 }
 function ubahTodo(id,f){const x=todos.find(t=>t.id===id);if(!x)return;f(x);antriKan({op:'simpan',todo:{...x}});isiTodo();sinkron()}
@@ -566,12 +567,13 @@ async function bukaCat(){
 }
 function renderCat(){
   $('#app').innerHTML=`<div class="top"><button class="btn" data-tback="1">← Kembali</button><span class="mini" id="hdr"></span></div>
-  <div class="thero"><span class="tfl">📓</span><h2><span class="blk b3">Catatan Harian</span></h2><p>Tulis kegiatan hari ini, atau isi hari yang terlewat</p></div>
-  <form id="cform" class="panel nform"><label>Tanggal (boleh tanggal yang sudah lewat)<input id="c-tgl" type="date" value="${ymd(new Date())}" required></label>
+  <div class="dua"><aside><div class="thero"><span class="tfl">📓</span><h2><span class="blk b3">Catatan Harian</span></h2><p>Tulis kegiatan hari ini, atau isi hari yang terlewat</p></div>
+  <form id="cform" class="panel nform"><label>Ditulis oleh<input id="c-oleh" type="text" maxlength="30" value="${esc(simpan.get('pdd-penulis')||S.nama)}" placeholder="Nama penulis catatan" autocomplete="off" required></label>
+  <label>Tanggal (boleh tanggal yang sudah lewat)<input id="c-tgl" type="date" value="${ymd(new Date())}" required></label>
   <div class="chips"><button type="button" class="btn" data-cq="-7">7 Hari Lalu</button><button type="button" class="btn" data-cq="-2">Lusa Lalu</button><button type="button" class="btn" data-cq="-1">Kemarin</button><button type="button" class="btn" data-cq="0">Hari Ini</button></div>
   <label>Catatan<textarea id="c-teks" rows="4" maxlength="2000" placeholder="Contoh: Cetak banner Bu Sari, rapat jam 10, foto kegiatan di aula" required></textarea></label>
-  <button class="btn pu" id="c-simpan" type="submit">＋ Simpan Catatan</button></form>
-  <div id="cstatus" class="aku"></div><div id="clist"></div>`;
+  <button class="btn pu" id="c-simpan" type="submit">＋ Simpan Catatan</button></form></aside>
+  <section><div id="cstatus" class="aku"></div><div id="clist"></div></section></div>`;
   isiCat();tick();
 }
 function isiCat(){
@@ -579,12 +581,12 @@ function isiCat(){
   const per={};(cats||[]).forEach(x=>(per[x.tanggal||'-']=per[x.tanggal||'-']||[]).push(x));
   const hari=Object.keys(per).sort().reverse();
   L.innerHTML=hari.length?hari.map(d=>{const t=new Date(d+'T00:00:00'),n=per[d].sort((a,b)=>a.dibuat-b.dibuat);
-    return `<div class="tjudul p">📅 ${d==='-'?'Tanpa Tanggal':HARI[t.getDay()]+', '+t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()} (${n.length})</div>`+n.map(x=>`<div class="trow cat"><div class="tt"><span>${esc(x.teks)}</span><small>${esc(x.oleh||'')}${x.dibuat?' • '+p2(new Date(x.dibuat).getHours())+':'+p2(new Date(x.dibuat).getMinutes()):''}</small></div><button class="add" data-cubah="${esc(x.id)}" aria-label="Ubah">✏️</button><button class="add" data-chapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`).join('')}).join(''):'<div class="empty">Belum ada catatan. Tulis catatan pertama di atas.</div>';
+    return `<div class="tjudul p">📅 ${d==='-'?'Tanpa Tanggal':HARI[t.getDay()]+', '+t.getDate()+' '+BLN[t.getMonth()]+' '+t.getFullYear()} (${n.length})</div>`+n.map(x=>`<div class="trow cat"><div class="tt"><span>${esc(x.teks)}</span><small class="pn">✍️ Ditulis oleh <b>${esc(x.oleh||'-')}</b>${x.dibuat?' • 🕒 '+p2(new Date(x.dibuat).getHours())+':'+p2(new Date(x.dibuat).getMinutes()):''}</small></div><button class="add" data-cubah="${esc(x.id)}" aria-label="Ubah">✏️</button><button class="add" data-chapus="${esc(x.id)}" aria-label="Hapus">✕</button></div>`).join('')}).join(''):'<div class="empty">Belum ada catatan. Tulis catatan pertama lewat formulir.</div>';
   $('#cstatus').textContent=catAntri.length?`⏳ ${catAntri.length} perubahan menunggu sinyal. Sudah tersimpan di perangkat ini dan akan terkirim otomatis.`:catLama?'⚠️ Skrip Google perlu diperbarui agar catatan bisa dibagikan. Sementara tersimpan di perangkat ini.':catMuat?'🔄 Menyinkronkan…':'✅ Tersinkron dengan Google Sheets';
 }
 function simpanCatatan(){
-  const teks=$('#c-teks').value.trim(),tgl=$('#c-tgl').value;if(!teks||!tgl)return;
-  const lama=catUbah&&cats.find(c=>c.id===catUbah),x={id:lama?lama.id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),tanggal:tgl,teks,oleh:lama?lama.oleh:S.nama,dibuat:lama?lama.dibuat:Date.now()};
+  const teks=$('#c-teks').value.trim(),tgl=$('#c-tgl').value,pn=($('#c-oleh').value.trim()||S.nama).slice(0,30);if(!teks||!tgl)return;simpan.set('pdd-penulis',pn);
+  const lama=catUbah&&cats.find(c=>c.id===catUbah),x={id:lama?lama.id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),tanggal:tgl,teks,oleh:pn,dibuat:lama?lama.dibuat:Date.now()};
   if(lama)cats[cats.indexOf(lama)]=x;else cats.push(x);
   antriCat({op:'simpan',catatan:x});catUbah=null;$('#c-teks').value='';$('#c-simpan').textContent='＋ Simpan Catatan';isiCat();sinkronCat();
 }
@@ -620,7 +622,7 @@ document.addEventListener('click',async e=>{
   else if(d.cat)bukaCat();
   else if(d.cq){const n=new Date();n.setDate(n.getDate()+(+d.cq));$('#c-tgl').value=ymd(n)}
   else if(d.chapus){if(d.sure!=='1'){t.dataset.sure='1';t.textContent='Yakin?';return}hapusCat(d.chapus)}
-  else if(d.cubah){const x=cats.find(c=>c.id===d.cubah);if(x){catUbah=x.id;$('#c-tgl').value=x.tanggal;$('#c-teks').value=x.teks;$('#c-simpan').textContent='💾 Simpan Perubahan';scrollTo(0,0);$('#c-teks').focus()}}
+  else if(d.cubah){const x=cats.find(c=>c.id===d.cubah);if(x){catUbah=x.id;$('#c-tgl').value=x.tanggal;$('#c-teks').value=x.teks;$('#c-oleh').value=x.oleh||'';$('#c-simpan').textContent='💾 Simpan Perubahan';scrollTo(0,0);$('#c-teks').focus()}}
   else if(d.tback){tampil='arsip';render();scrollTo(0,0)}
   else if(d.tcek)ubahTodo(d.tcek,x=>{x.selesai=!x.selesai});
   else if(d.tq){const n=new Date();n.setDate(n.getDate()+(+d.tq));$('#t-tgl').value=ymd(n)}
