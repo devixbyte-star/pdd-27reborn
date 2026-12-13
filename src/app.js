@@ -13,9 +13,36 @@ const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).j
 const cekNama=async t=>HASH_NAMA.includes(hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(GARAM+'|'+String(t||'').trim().toLowerCase()))));
 const rapi=t=>{t=t.trim();return t.charAt(0).toUpperCase()+t.slice(1).toLowerCase()};
 const simpan={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ===== efek suara (dibuat langsung oleh browser, tanpa file) ===== */
+const Suara=(()=>{
+  let ctx=null,hidup=simpan.get('pdd-suara')!==false,sambut=false;
+  const pasang=()=>{try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}catch(e){ctx=null}return ctx};
+  const nada=(f,t0,d,tipe,v)=>{const c=ctx,o=c.createOscillator(),g=c.createGain();o.type=tipe||'sine';o.frequency.setValueAtTime(f,c.currentTime+t0);
+    g.gain.setValueAtTime(0.0001,c.currentTime+t0);g.gain.exponentialRampToValueAtTime(v||.09,c.currentTime+t0+.012);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t0+d);
+    o.connect(g);g.connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+d+.02)};
+  const api={
+    klik(){if(!hidup||!pasang())return;nada(880,0,.07,'triangle',.07);nada(1320,.03,.08,'sine',.05)},
+    masuk(){if(!hidup||!pasang())return;[523,659,784,1047].forEach((f,i)=>nada(f,i*.09,.28,'triangle',.08))},
+    ok(){if(!hidup||!pasang())return;nada(784,0,.1,'triangle',.07);nada(1175,.08,.16,'sine',.06)},
+    nyala(){return hidup},
+    ganti(){hidup=!hidup;simpan.set('pdd-suara',hidup);if(hidup){pasang();api.klik()}return hidup},
+    gerak(e){
+      if(!sambut){sambut=true;api.masuk();return}
+      const t=e.target&&e.target.closest&&e.target.closest('button,a,[data-go],select,summary,label.cbx,input[type=checkbox],input[type=radio],.nrow,.fold');
+      if(t&&!t.disabled&&t.id!=='suara')api.klik()
+    }
+  };
+  return api;
+})();
+document.addEventListener('pointerdown',Suara.gerak,true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.closest&&e.target.closest('button,a'))Suara.klik()},true);
+{const b=document.createElement('button');b.id='suara';b.type='button';b.setAttribute('aria-label','Suara');
+ const p=()=>{b.textContent=Suara.nyala()?'🔊':'🔇';b.title=Suara.nyala()?'Matikan suara':'Nyalakan suara'};p();
+ b.onclick=()=>{Suara.ganti();p()};document.body.appendChild(b)}
 let items=[],lama=[],S=null,year=new Date().getFullYear(),month=null,sibuk=false,poll=null,links={};
 
-function toast(t,ms=3200){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',ms)}
+function toast(t,ms=3200){if(!/gagal|tidak|belum|salah|error/i.test(t))Suara.ok();const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',ms)}
 const tgl=n=>HARI[n.getDay()]+', '+n.getDate()+' '+BLN[n.getMonth()]+' '+n.getFullYear();
 function tick(){const n=new Date(),j=p2(n.getHours())+':'+p2(n.getMinutes());$('#clk').textContent=j+':'+p2(n.getSeconds());$('#dt').textContent=tgl(n);const h=$('#hdr');if(h)h.textContent=tgl(n)+' • '+j}
 function perangkat(){const u=navigator.userAgent;if(/iPhone/.test(u))return 'iPhone';if(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return 'iPad';if(/Android/.test(u))return 'Android';if(/Windows/.test(u))return 'Windows';if(/Macintosh/.test(u))return 'Mac';if(/Linux/.test(u))return 'Linux';return 'Perangkat lain'}
