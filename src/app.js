@@ -27,7 +27,10 @@ const Suara=(()=>{
     ok(){if(!hidup||!pasang())return;nada(784,0,.1,'triangle',.07);nada(1175,.08,.16,'sine',.06)},
     nyala(){return hidup},
     sapa(nama){
-      if(!hidup)return;api.masuk();
+      if(!hidup)return;
+      if(C.suaraMasuk){const au=new Audio(C.suaraMasuk);au.volume=.9;au.onerror=()=>{api.masuk();api.ucap(nama)};au.play().catch(()=>{api.masuk();api.ucap(nama)});return}
+      api.masuk();api.ucap(nama)},
+    ucap(nama){
       try{const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance)return;
         setTimeout(()=>{try{ss.cancel();const u=new SpeechSynthesisUtterance('Selamat datang, '+nama+', di Doku dua tujuh Reborn.');u.lang='id-ID';u.rate=.95;u.pitch=1.05;
           const v=ss.getVoices().find(x=>/^id/i.test(x.lang));if(v)u.voice=v;ss.speak(u)}catch(e){}},650)}catch(e){}
