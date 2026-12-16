@@ -83,7 +83,7 @@ function brankas(mode,aksi){return new Promise(res=>{try{const r=indexedDB.open(
 const ingat=()=>(simpan.set('pdd-keluar',null),brankas('readwrite',s=>s.put({S,KUNCI,online:SIAP},'sesi')));
 // tanda ditulis seketika, agar Keluar tetap berlaku walau aplikasi langsung ditutup
 const lupakan=()=>(simpan.set('pdd-keluar',1),brankas('readwrite',s=>s.delete('sesi')));
-async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;if(!await cekNama(x.S&&x.S.nama))return false;
+async function pulihkan(){if(simpan.get('pdd-keluar'))return false;const x=await brankas('readonly',s=>s.get('sesi'));if(!x||x.online!==SIAP||(!SIAP&&!x.KUNCI))return false;if(!(x.S&&x.S.perNama)&&!await cekNama(x.S&&x.S.nama))return false;
   S=x.S;KUNCI=x.KUNCI;return true}
 
 /* ===== sambungan ke Google Drive (Apps Script) ===== */
@@ -382,18 +382,22 @@ function tombolHubung(){
 function keluar(){simpan.set('pdd-tautan',null);simpan.set('pdd-nota',null);simpan.set('pdd-todo',null);simpan.set('pdd-cat',null);simpan.set('pdd-cat-antri',null);cats=null;catAntri=[];todos=null;tampil='arsip';notas=null;nf=null;nd=null;simpan.set('pdd-daftar',null);window.caches&&caches.delete('pdd-kecil');lupakan();Object.values(links).forEach(u=>URL.revokeObjectURL(u));KUNCI=null;S=null;items=[];links={};clearInterval(poll);tutup();month=null;render();bukaLogin()}
 $('#lform').onsubmit=async e=>{
   e.preventDefault();
-  if(!await cekNama($('#nama').value))return $('#lerr').textContent='Nama samaran salah.';
-  const nama=rapi($('#nama').value);
+  const ketik=$('#nama').value.trim(),dikenal=await cekNama(ketik);
+  // tanpa sambungan Drive hanya daftar di config.js yang berlaku; selain itu skrip Google yang memutuskan
+  if(!dikenal&&(!SIAP||C.sandiOtomatis))return $('#lerr').textContent='Nama samaran salah.';
+  let nama=rapi(ketik);
   $('#lbtn').disabled=true;$('#lbtn').textContent='Membuka…';$('#lerr').textContent='';
   try{
     if(SIAP&&C.sandiOtomatis){S={nama,token:null};if(tokenDini)tokenDini.then(t=>{if(t&&S&&!S.token){S.token=t;if(S.ingat)ingat()}})} // sandi dinonaktifkan: langsung buka, token diambil di belakang layar
-    else if(SIAP){S=null;S={token:(await drive('masuk',{sandi:$('#sandi').value})).token,nama}}
+    else if(SIAP){S=null;const j=await drive('masuk',{nama:ketik,sandi:$('#sandi').value});
+      if(!j.perNama&&!dikenal){$('#lerr').textContent='Nama samaran salah.';$('#lbtn').disabled=false;$('#lbtn').textContent='Buka Arsip';return}
+      if(j.perNama)nama=j.nama;S={token:j.token,nama,perNama:!!j.perNama}}
     else throw{status:0}
     KUNCI=(!SIAP||(await bacaLama()).length)?await buatKunci($('#sandi').value||C.sandiOtomatis||''):null;
     S.ingat=$('#ingat').checked;if(S.ingat)await ingat();else await lupakan();
     $('#nama').value='';$('#sandi').value='';bukaArsip();
   }
-  catch(x){$('#lerr').textContent=x.status===400?'Kata sandi salah.':x.status===429?x.message:'Koneksi terlalu lambat atau terputus. Coba lagi, atau pindah ke jaringan yang lebih lancar (misalnya data seluler).'}
+  catch(x){$('#lerr').textContent=x.status===400?'Nama atau kata sandi salah.':x.status===429?x.message:'Koneksi terlalu lambat atau terputus. Coba lagi, atau pindah ke jaringan yang lebih lancar (misalnya data seluler).'}
   $('#lbtn').disabled=false;$('#lbtn').textContent='Buka Arsip';
 };
 

@@ -94,6 +94,17 @@ Tempel kode terbaru, simpan, lalu jalankan fungsi `sambungkanSheets` sekali dari
 
 To-Do List aplikasi kini tersimpan di tab "To-Do" pada spreadsheet "DK 27S" (ID spreadsheet ada di `SHEET_TODO_BAWAAN` dalam skrip, atau Script property `TODO_SHEET_ID`). Akun pemilik skrip harus punya akses edit ke spreadsheet itu. Tugas yang ditulis langsung di Sheets muncul di aplikasi dalam sekitar 1 menit. Jangan mengubah urutan kolom atau nama tab.
 
+## Hak akses per orang (nama dan sandi di Google Sheets)
+
+1. Tempel `google-drive.gs` terbaru di Apps Script, lalu simpan.
+2. Pilih fungsi **buatHakAkses** > **Run** > izinkan akses. Alamat spreadsheet **DOKU27 Hak Akses** muncul di log.
+3. **Deploy > Kelola deployment > ✏️ > Versi baru > Deploy.**
+4. Buka spreadsheet itu dan ketik **Nama** saja. **Sandi** acak dan centang **Aktif** terisi sendiri (sandi boleh diganti).
+
+Perubahan berlaku dalam sekitar 1 menit. Menghapus centang Aktif atau mengganti sandi membuat orang itu harus masuk lagi.
+Selama belum ada baris berisi nama dan sandi, login tetap memakai kata sandi bersama.
+Jangan bagikan spreadsheet ini, karena sandinya tertulis apa adanya.
+
 ## Login dengan kata sandi bersama
 
 Halaman masuk meminta **nama samaran** dan **kata sandi**. Satu kata sandi yang sama dipakai semua anggota tim. Kata sandi diperiksa oleh skrip Google (di server), tidak ditulis di GitHub atau di berkas aplikasi.

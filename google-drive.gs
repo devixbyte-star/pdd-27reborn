@@ -21,14 +21,14 @@ function siapkan() {
 /** Buka alamat /exec di browser untuk memeriksa skrip. */
 function doGet() {
   var p = props_();
-  return balas_({ ok: true, versi: 'sambung-8', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
+  return balas_({ ok: true, versi: 'sambung-9', sandiTerisi: !!sandi_(), folderTerisi: !!(p.getProperty('FOLDER_ID') || FOLDER_BAWAAN),
                   fiturToDo: true, fiturNota: true, sheetsTerhubung: true });
 }
 
 function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
-    if (q.aksi === 'masuk') return balas_(masuk_(q.sandi));
+    if (q.aksi === 'masuk') return balas_(masuk_(q.nama, q.sandi));
     if (!sah_(q.token)) return balas_({ ok: false, kode: 401, pesan: 'Sesi berakhir' });
     var aksi = { daftar: daftar_, mulai: mulai_, potong: potong_, kecil: simpanKecil_,
                  ambilKecil: ambilKecil_, ambilGambar: ambilGambar_, ambil: ambil_, hapus: hapus_,
@@ -50,26 +50,94 @@ function sandi_() { return SANDI_BAWAAN || props_().getProperty('SANDI') || ''; 
 
 /* ---------- masuk ---------- */
 function tanda_(teks) {
-  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(teks, 'pdd|' + sandi_()));
+  var p = props_(), rahasia = p.getProperty('RAHASIA');
+  if (!rahasia) { rahasia = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('RAHASIA', rahasia); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(teks, 'pdd|' + sandi_() + '|' + rahasia, Utilities.Charset.UTF_8));
 }
-function masuk_(sandi) {
+function masuk_(nama, sandi) {
   var c = CacheService.getScriptCache(), gagal = Number(c.get('gagal') || 0);
-  var benar = sandi_();
-  if (!benar) return { ok: false, kode: 400, pesan: 'Kata sandi belum diatur di skrip Google' };
-  if (sandi !== benar) {
+  var akun = akun_(), perNama = !!akun;
+  if (!perNama && !sandi_()) return { ok: false, kode: 400, pesan: 'Kata sandi belum diatur di skrip Google' };
+  var kunciAkun = String(nama || '').trim().toLowerCase();
+  var a = perNama && Object.prototype.hasOwnProperty.call(akun, kunciAkun) ? akun[kunciAkun] : null;
+  var cocok = perNama ? !!a && tanda_(String(sandi)) === a.sidik : sandi === sandi_();
+  if (!cocok) {
     if (gagal >= 30) return { ok: false, kode: 429, pesan: 'Terlalu banyak percobaan. Tunggu 10 menit.' };
     c.put('gagal', String(gagal + 1), 600);
     Utilities.sleep(1000);
-    return { ok: false, kode: 400, pesan: 'Kata sandi salah' };
+    return { ok: false, kode: 400, pesan: perNama ? 'Nama atau kata sandi salah' : 'Kata sandi salah' };
   }
   var sampai = String(Date.now() + 90 * 24 * 3600 * 1000);
-  return { ok: true, token: sampai + '.' + tanda_(sampai) };
+  if (!perNama) return { ok: true, token: sampai + '.' + tanda_(sampai) };
+  var n = Utilities.base64EncodeWebSafe(kunciAkun, Utilities.Charset.UTF_8);
+  return { ok: true, perNama: true, nama: a.nama, token: sampai + '.' + n + '.' + tanda_(sampai + '|' + n + '|' + a.sidik) };
 }
 /** Jalankan dari editor bila terkunci "Terlalu banyak percobaan". */
 function bukaKunci() { CacheService.getScriptCache().remove('gagal'); Logger.log('Kunci dibuka'); }
 function sah_(token) {
-  var p = String(token || '').split('.');
-  return p.length === 2 && Number(p[0]) > Date.now() && tanda_(p[0]) === p[1];
+  var p = String(token || '').split('.'), akun = akun_();
+  if (!(Number(p[0]) > Date.now())) return false;
+  if (!akun) return p.length === 2 && tanda_(p[0]) === p[1];
+  if (p.length !== 3) return false;
+  var k = Utilities.newBlob(Utilities.base64DecodeWebSafe(p[1])).getDataAsString('UTF-8');
+  return Object.prototype.hasOwnProperty.call(akun, k) && tanda_(p[0] + '|' + p[1] + '|' + akun[k].sidik) === p[2];
+}
+
+/* ---------- hak akses: spreadsheet PRIVAT "DOKU27 Hak Akses", tab "Akses" ----------
+ * Kolom: A Nama, B Sandi, C Aktif. ID-nya disimpan di Script properties (AKSES_ID), tidak ditulis di GitHub.
+ * Selama belum ada baris berisi Nama dan Sandi, masuk tetap memakai satu sandi bersama. */
+
+/** Jalankan SEKALI dari editor. Membuat spreadsheet-nya dan mencatat alamatnya di log. */
+function buatHakAkses() {
+  var id = props_().getProperty('AKSES_ID'), ss;
+  if (id) ss = SpreadsheetApp.openById(id);
+  else {
+    ss = SpreadsheetApp.create('DOKU27 Hak Akses');
+    var s = ss.getSheets()[0].setName('Akses');
+    s.getRange(1, 1, 1, 3).setValues([['Nama', 'Sandi', 'Aktif']]).setFontWeight('bold');
+    s.getRange('A2:B200').setNumberFormat('@');
+    s.getRange('C2:C200').insertCheckboxes();
+    s.setFrozenRows(1);
+    s.setColumnWidth(1, 200);
+    s.setColumnWidth(2, 200);
+    props_().setProperty('AKSES_ID', ss.getId());
+  }
+  var ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'isiSandiOtomatis'; });
+  if (!ada) ScriptApp.newTrigger('isiSandiOtomatis').forSpreadsheet(ss).onEdit().create();
+  Logger.log('Ketik nama di sini (jangan dibagikan): ' + ss.getUrl());
+}
+/** Berjalan sendiri saat spreadsheet Hak Akses diedit: nama tanpa sandi diberi sandi acak dan dicentang Aktif. */
+function isiSandiOtomatis(e) {
+  var s = e.range.getSheet();
+  if (s.getName() !== 'Akses') return;
+  var awal = Math.max(2, e.range.getRow()), akhir = e.range.getLastRow();
+  for (var r = awal; r <= akhir; r++) {
+    var b = s.getRange(r, 1, 1, 2).getValues()[0];
+    if (String(b[0]).trim() && !String(b[1])) {
+      s.getRange(r, 2).setValue(Utilities.getUuid().replace(/-/g, '').slice(0, 10));
+      s.getRange(r, 3).setValue(true);
+    }
+  }
+  CacheService.getScriptCache().remove('akses');
+}
+/** null = belum dipakai. Selain itu: { nama_kecil: { nama, sidik } } untuk baris yang Aktif. Disimpan 60 detik. */
+function akun_() {
+  var id = props_().getProperty('AKSES_ID');
+  if (!id) return null;
+  var c = CacheService.getScriptCache(), simpanan = c.get('akses');
+  if (simpanan) return JSON.parse(simpanan);
+  var s = SpreadsheetApp.openById(id).getSheetByName('Akses');
+  if (!s) throw new Error('Tab "Akses" tidak ditemukan');
+  var n = s.getLastRow(), hasil = {}, terisi = false;
+  (n < 2 ? [] : s.getRange(2, 1, n - 1, 3).getValues()).forEach(function (b) {
+    var nama = String(b[0]).trim().slice(0, 30), sandi = String(b[1]);
+    if (!nama || !sandi) return;
+    terisi = true;
+    if (b[2] === true) hasil[nama.toLowerCase()] = { nama: nama, sidik: tanda_(sandi) };
+  });
+  var akun = terisi ? hasil : null;
+  c.put('akses', JSON.stringify(akun), 60);
+  return akun;
 }
 
 /* ---------- folder ---------- */
